@@ -6,8 +6,6 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Item Rate Finder & Billing</title>
-<link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#0b192c">
 <style>
 :root{font-family:Segoe UI,Roboto,Arial,sans-serif;color:#18212f;background:#f4f6f8}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -65,10 +63,10 @@ header{background:linear-gradient(135deg,#0b192c 0%,#16325c 100%);color:white;pa
 
 .app{max-width:960px;margin:auto;padding:12px}
 .panel{background:white;border:1px solid #e2e7ee;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 2px 10px #15223808}
-.search-panel{position:sticky;top:92px;z-index:90;border-color:#cbd5e1;box-shadow:0 4px 16px rgba(15,23,42,0.08);transition:top 0.15s ease}
+.search-panel{position:sticky;top:92px;z-index:90;padding:10px 12px;border-color:#cbd5e1;box-shadow:0 4px 16px rgba(15,23,42,0.08);transition:top 0.15s ease}
 body.menu-collapsed .search-panel{top:64px}
 
-.search{width:100%;font-size:16px;padding:12px 14px;border:2px solid #d7dee8;border-radius:10px;outline:none;background:white}
+.search{width:100%;font-size:15.5px;padding:10px 12px;border:2px solid #d7dee8;border-radius:10px;outline:none;background:white}
 .search:focus,input:focus,select:focus{border-color:#2864dc}
 
 button,.filebtn{border:0;border-radius:9px;padding:10px 14px;font-weight:600;cursor:pointer;background:#245bd3;color:white;font-size:13px;transition:0.2s;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px}
@@ -80,6 +78,24 @@ button.danger{background:#fff0f0;color:#a32828}
 .btn-sm{padding:6px 10px;font-size:12px;min-height:34px;border-radius:7px}
 
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+
+/* Single-Line Compact Action Bar inside Sticky Search Panel */
+.search-actions-row{
+  display:grid;
+  grid-template-columns:repeat(3, 1fr);
+  gap:6px;
+  margin-top:8px;
+}
+.search-actions-row button,
+.search-actions-row .filebtn{
+  width:100%;
+  padding:7px 8px;
+  font-size:12.5px;
+  min-height:34px;
+  border-radius:8px;
+  white-space:nowrap;
+}
+
 input[type=text],input[type=number],input[type=password],input[type=date],select{padding:11px;border:1px solid #ccd4df;border-radius:8px;width:100%;font-size:15px;background:white}
 label{font-size:13px;color:#5c6878;display:block;margin:10px 0 5px;font-weight:600}
 .formgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -131,7 +147,8 @@ label{font-size:13px;color:#5c6878;display:block;margin:10px 0 5px;font-weight:6
 .profit-bad{background:#fff0f0;color:#a32828;border-color:#fca5a5}
 
 .empty{text-align:center;color:#788394;padding:22px 8px;font-size:14px}
-.status-msg{font-size:13px;font-weight:bold;width:100%;margin-top:4px}
+.status-msg{font-size:12px;font-weight:bold;width:100%;margin-top:4px}
+.status-msg:empty{display:none}
 #file{display:none}.hidden{display:none!important}
 
 .quick-pick-list{max-height:260px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:9px;margin-top:10px;background:#fafbfc}
@@ -153,7 +170,14 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
 
 .login-screen{position:fixed;inset:0;background:linear-gradient(135deg,#0b192c,#1e3a8a);display:flex;align-items:center;justify-content:center;padding:16px;z-index:2000}
 .login-box{background:white;border-radius:16px;padding:24px;width:100%;max-width:380px;box-shadow:0 15px 35px rgba(0,0,0,0.35)}
-.forgot-link{background:none;border:none;color:#2563eb;font-size:13px;font-weight:700;cursor:pointer;padding:6px 0;min-height:auto;margin-top:8px;text-decoration:underline}
+.forgot-link-row{display:flex;justify-content:flex-end;margin-top:10px}
+.btn-forgot-link{background:transparent;color:#245bd3;font-size:12.5px;font-weight:700;padding:4px 2px;min-height:auto;text-decoration:underline}
+.btn-forgot-link:hover{color:#1d4ed8}
+
+/* Forgot Password Modal */
+.modal-backdrop{position:fixed;inset:0;background:rgba(15,23,42,0.72);z-index:2600;display:none;align-items:center;justify-content:center;padding:16px}
+.modal-backdrop.open{display:flex}
+.modal-card{background:white;border-radius:16px;padding:22px;width:100%;max-width:380px;box-shadow:0 20px 45px rgba(0,0,0,0.4)}
 
 /* 80mm Receipt Preview Modal + Print Styles */
 .print-modal-backdrop{position:fixed;inset:0;background:rgba(15,23,42,0.7);z-index:2500;display:none;align-items:center;justify-content:center;padding:14px}
@@ -214,28 +238,36 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
     <input id="loginUser" type="text" placeholder="Username (e.g. admin)" style="margin-bottom:10px">
     <input id="loginPass" type="password" placeholder="Password" style="margin-bottom:12px">
     <button type="button" id="loginBtn" style="width:100%;padding:11px">Login</button>
-    <div style="text-align:center">
-      <button type="button" id="openForgotBtn" class="forgot-link">Forgot Password?</button>
+    <div class="forgot-link-row">
+      <button type="button" id="openForgotBtn" class="btn-forgot-link">Forgot Password?</button>
     </div>
-    <div id="loginErr" style="color:#dc2626;font-size:13px;font-weight:700;margin-top:10px"></div>
+    <div id="loginErr" style="color:#dc2626;font-size:13px;font-weight:700;margin-top:8px"></div>
   </div>
 </div>
 
 <!-- FORGOT PASSWORD MODAL -->
-<div id="forgotModal" class="print-modal-backdrop" style="z-index:2600">
-  <div class="print-modal-card">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #e2e8f0">
-      <strong style="font-size:15px;color:#0f294a">Forgot Password</strong>
-      <button type="button" class="danger btn-sm" id="closeForgotBtn">✕</button>
+<div id="forgotModal" class="modal-backdrop">
+  <div class="modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <strong style="font-size:17px;color:#0f294a">Reset Account Password</strong>
+      <button type="button" id="closeForgotBtn" class="secondary btn-sm">✕</button>
     </div>
-    <div style="font-size:12.5px;color:#475569;margin-bottom:10px">
-      Apna Username aur Registered Mobile Number daalein:
-    </div>
-    <input id="fpUsername" type="text" placeholder="Username (e.g. staff1)" style="margin-bottom:8px">
-    <input id="fpMobile" type="text" placeholder="Registered Mobile No. (10 digits)" style="margin-bottom:10px">
-    <button type="button" id="sendFpBtn" class="success" style="width:100%;margin-bottom:8px">Send Password (SMS / Email)</button>
-    <button type="button" id="waFpBtn" class="secondary" style="width:100%;background:#dcfce7;color:#15803d">WhatsApp Admin for Password</button>
-    <div id="fpStatus" style="font-size:12.5px;font-weight:700;margin-top:10px"></div>
+    <p style="font-size:12.5px;color:#64748b;margin:0 0 12px">Apna Username, Master Admin Key aur Naya Password daalein:</p>
+
+    <label for="fpUsername" style="margin-top:4px">Username</label>
+    <input id="fpUsername" type="text" placeholder="e.g. admin or staff1">
+
+    <label for="fpAdminKey">Master Admin Password</label>
+    <input id="fpAdminKey" type="password" placeholder="Enter Master Admin Password">
+
+    <label for="fpNewPass">New Password</label>
+    <input id="fpNewPass" type="password" placeholder="Enter new password">
+
+    <label for="fpConfirmPass">Confirm New Password</label>
+    <input id="fpConfirmPass" type="password" placeholder="Re-enter new password">
+
+    <button type="button" id="resetPassSubmitBtn" class="success" style="width:100%;margin-top:14px">Update Password</button>
+    <div id="fpStatusMsg" style="font-size:12.5px;font-weight:700;margin-top:10px"></div>
   </div>
 </div>
 
@@ -275,14 +307,13 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
     <div id="sec-search" class="app-sec">
       <section class="panel search-panel">
         <input id="search" class="search" type="search" placeholder="Search item or brand…" autofocus>
-        <div class="actions">
+        <div class="search-actions-row">
           <button type="button" id="syncBtn">Sync Cloud</button>
           <button type="button" class="success" id="dashboardAddBtn">Add New Item</button>
           <label class="filebtn secondary" for="file" style="margin:0" id="uploadBtn">Import CSV</label>
           <input id="file" type="file" accept=".csv,.txt,text/csv">
-          <button type="button" class="secondary" id="template">Sample CSV</button>
-          <div id="syncStatus" class="status-msg"></div>
         </div>
+        <div id="syncStatus" class="status-msg"></div>
       </section>
 
       <section class="panel">
@@ -478,7 +509,6 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
 <script>
 (function() {
   const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbz20ij1xCB5TqOsxfWG9TsijfYDXVrGQbYA_RTkNOUALzUfgLDLPvyMI84BE3OwO0oWXA/exec';
-  const ADMIN_WA_NUMBER = '917980167138';
   const $ = id => document.getElementById(id);
 
   let currentUser = null;
@@ -488,7 +518,6 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
   let seenActivityKeys = new Set(JSON.parse(localStorage.getItem('talha_seen_act') || '[]'));
   let lastKnownItemsMap = null;
   let notifBannerTimer = null;
-  let pollingStarted = false;
 
   let billItems = [];
   let currentBillNo = '001';
@@ -501,47 +530,72 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
   }
 
   // ==========================================
-  // FORGOT PASSWORD HANDLERS
+  // FORGOT PASSWORD MODAL HANDLERS
   // ==========================================
   $('openForgotBtn').onclick = () => {
     $('fpUsername').value = $('loginUser').value.trim();
-    $('fpStatus').textContent = '';
+    $('fpAdminKey').value = '';
+    $('fpNewPass').value = '';
+    $('fpConfirmPass').value = '';
+    $('fpStatusMsg').textContent = '';
     $('forgotModal').classList.add('open');
   };
-  $('closeForgotBtn').onclick = () => $('forgotModal').classList.remove('open');
 
-  $('sendFpBtn').onclick = async () => {
-    const username = $('fpUsername').value.trim();
-    const mobile = $('fpMobile').value.trim();
-    if (!username || !mobile) {
-      $('fpStatus').style.color = '#dc2626';
-      $('fpStatus').textContent = 'Username aur Mobile Number dono zaroori hain.';
+  $('closeForgotBtn').onclick = () => {
+    $('forgotModal').classList.remove('open');
+  };
+
+  $('resetPassSubmitBtn').onclick = async () => {
+    const uName = $('fpUsername').value.trim();
+    const adminKey = $('fpAdminKey').value.trim();
+    const newPass = $('fpNewPass').value.trim();
+    const confPass = $('fpConfirmPass').value.trim();
+    const statusEl = $('fpStatusMsg');
+
+    if (!uName || !adminKey || !newPass) {
+      statusEl.style.color = '#dc2626';
+      statusEl.textContent = 'Sabhi fields bharna zaroori hai.';
       return;
     }
-    $('sendFpBtn').disabled = true;
-    $('fpStatus').style.color = '#2563eb';
-    $('fpStatus').textContent = 'Checking account...';
+    if (newPass !== confPass) {
+      statusEl.style.color = '#dc2626';
+      statusEl.textContent = 'New Password aur Confirm Password match nahi kar rahe.';
+      return;
+    }
+
+    $('resetPassSubmitBtn').disabled = true;
+    $('resetPassSubmitBtn').textContent = 'Updating...';
+    statusEl.style.color = '#d97706';
+    statusEl.textContent = 'Verifying & updating password...';
+
     try {
       const res = await fetch(WEB_APP_URL, {
         method: 'POST',
-        body: JSON.stringify({ action: 'forgotPassword', username, mobile })
+        body: JSON.stringify({
+          action: 'resetPassword',
+          targetUsername: uName,
+          adminPassword: adminKey,
+          newPassword: newPass
+        })
       });
       const data = await res.json();
-      $('fpStatus').style.color = data.status === 'success' ? '#16834b' : '#dc2626';
-      $('fpStatus').textContent = data.message || 'Done.';
+      if (data.status === 'success') {
+        statusEl.style.color = '#16834b';
+        statusEl.textContent = data.message || '✓ Password updated! Ab login karein.';
+        $('loginUser').value = uName;
+        $('loginPass').value = newPass;
+        setTimeout(() => $('forgotModal').classList.remove('open'), 1300);
+      } else {
+        statusEl.style.color = '#dc2626';
+        statusEl.textContent = data.message || 'Password reset failed.';
+      }
     } catch (e) {
-      $('fpStatus').style.color = '#dc2626';
-      $('fpStatus').textContent = 'Network error. Neeche WhatsApp button se Admin ko message karein.';
+      statusEl.style.color = '#dc2626';
+      statusEl.textContent = 'Network error. Check internet connection.';
     } finally {
-      $('sendFpBtn').disabled = false;
+      $('resetPassSubmitBtn').disabled = false;
+      $('resetPassSubmitBtn').textContent = 'Update Password';
     }
-  };
-
-  $('waFpBtn').onclick = () => {
-    const u = $('fpUsername').value.trim() || 'User';
-    const m = $('fpMobile').value.trim() || '';
-    const msg = encodeURIComponent(`Hello Admin, main apna Inventory App password bhool gaya hoon. Username: ${u}, Registered Mobile: ${m}`);
-    window.open(`https://wa.me/${ADMIN_WA_NUMBER}?text=${msg}`, '_blank');
   };
 
   // ==========================================
@@ -692,7 +746,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
   }
 
   // ==========================================
-  // PERSISTENT LOGIN (NO LOGIN SCREEN ON REFRESH)
+  // LOGIN & MENU SYSTEM
   // ==========================================
   $('loginBtn').onclick = async () => {
     const u = $('loginUser').value.trim();
@@ -707,8 +761,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
       if (data.status === 'success') {
         authCreds = { username: u, password: p };
         currentUser = data.user;
-        localStorage.setItem('talha_auth', JSON.stringify(authCreds));
-        localStorage.setItem('talha_user_cache', JSON.stringify(currentUser));
+        sessionStorage.setItem('talha_auth', JSON.stringify(authCreds));
         items = parseSheetItems(data.items);
         lastKnownItemsMap = new Map(items.map(it => [it.id, it]));
         localStorage.setItem('talha_inv_cache', JSON.stringify(items));
@@ -734,13 +787,9 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
     if (currentUser.perms && currentUser.perms.users) {
       $('usersTabBtn').classList.remove('hidden');
       loadUsersList();
-    } else {
-      $('usersTabBtn').classList.add('hidden');
     }
-    if (currentUser.perms && !currentUser.perms.add && !currentUser.perms.edit) {
+    if (!currentUser.perms.add && !currentUser.perms.edit) {
       $('addItemCard').classList.add('hidden');
-    } else {
-      $('addItemCard').classList.remove('hidden');
     }
     render();
     loadBillsHistory();
@@ -748,24 +797,17 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
   }
 
   $('logoutBtn').onclick = () => {
-    localStorage.removeItem('talha_auth');
-    localStorage.removeItem('talha_user_cache');
     sessionStorage.removeItem('talha_auth');
     location.reload();
   };
 
-  // Instant Auto-Restore on Page Refresh (No Login Screen Flash)
-  const savedAuth = localStorage.getItem('talha_auth');
-  const savedUser = localStorage.getItem('talha_user_cache');
-  if (savedAuth && savedUser) {
+  const savedAuth = sessionStorage.getItem('talha_auth');
+  if (savedAuth) {
     try {
-      authCreds = JSON.parse(savedAuth);
-      currentUser = JSON.parse(savedUser);
-      if (authCreds.username && authCreds.password && currentUser.username) {
-        lastKnownItemsMap = new Map(items.map(it => [it.id, it]));
-        initAppAfterLogin();
-        syncFromServer(true);
-      }
+      const parsed = JSON.parse(savedAuth);
+      $('loginUser').value = parsed.username || '';
+      $('loginPass').value = parsed.password || '';
+      $('loginBtn').click();
     } catch (e) {}
   }
 
@@ -976,7 +1018,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
         const currentMargin = x.buy > 0 ? +(((x.sell - x.buy) / x.buy) * 100).toFixed(1) : (x.margin || 0);
         itemWrapper.innerHTML = `
           <div style="display:flex;flex-direction:column;gap:8px;padding:4px 0">
-            <div style="font-weight:700;font-size:15px;color:#1e293b">Editing Item</div>
+            <div style="font-weight:700;font-size:15px;color:#1e293b">Editing Item <span style="font-size:11.5px;color:#d97706;font-weight:600">(Auto-sync paused until you Save or Cancel)</span></div>
             <div class="formgrid">
               <div><label style="margin:4px 0 2px;font-size:12px">Item Name</label><input type="text" class="edit-name" value="${escapeHtml(x.name)}"></div>
               <div><label style="margin:4px 0 2px;font-size:12px">Brand Name</label><input type="text" class="edit-brand" value="${escapeHtml(x.brand || '')}"></div>
@@ -1022,17 +1064,31 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
           const margin = parseFloat(marginInp.value) || (buy > 0 ? +(((sell - buy) / buy) * 100).toFixed(1) : 0);
           if (!name || isNaN(buy) || isNaN(sell) || sell <= 0) return;
 
+          const saveBtn = itemWrapper.querySelector('.edit-save-btn');
+          saveBtn.disabled = true;
+          saveBtn.textContent = 'Updating...';
+
           const oldSell = Number(x.sell) || 0;
           const updatedItem = { id: x.id, name, brand, buy, sell, margin };
-          const res = await postInventoryAction({ action: 'save', item: updatedItem });
-          if (res.status === 'ok') {
-            const idx = items.findIndex(i => i.id === x.id);
-            if (idx > -1) items[idx] = updatedItem;
-            if (lastKnownItemsMap) lastKnownItemsMap.set(updatedItem.id, updatedItem);
-            localStorage.setItem('talha_inv_cache', JSON.stringify(items));
-            triggerLiveAlert(`${getActorLabel()} edited item ${name}${brand ? ' (' + brand + ')' : ''} from ₹${oldSell.toLocaleString('en-IN')} to ₹${sell.toLocaleString('en-IN')}.`, `LOCAL_EDIT_${x.id}_${Date.now()}`);
-            editingItemId = null;
-            render();
+          try {
+            const res = await postInventoryAction({ action: 'save', item: updatedItem });
+            if (res.status === 'ok') {
+              const idx = items.findIndex(i => i.id === x.id);
+              if (idx > -1) items[idx] = updatedItem;
+              if (lastKnownItemsMap) lastKnownItemsMap.set(updatedItem.id, updatedItem);
+              localStorage.setItem('talha_inv_cache', JSON.stringify(items));
+              triggerLiveAlert(`${getActorLabel()} edited item ${name}${brand ? ' (' + brand + ')' : ''} from ₹${oldSell.toLocaleString('en-IN')} to ₹${sell.toLocaleString('en-IN')}.`, `LOCAL_EDIT_${x.id}_${Date.now()}`);
+              editingItemId = null;
+              render();
+            } else {
+              alert(res.message || 'Update failed.');
+              saveBtn.disabled = false;
+              saveBtn.textContent = 'Update Item';
+            }
+          } catch (err) {
+            alert('Network error while updating item.');
+            saveBtn.disabled = false;
+            saveBtn.textContent = 'Update Item';
           }
         };
 
@@ -1137,13 +1193,29 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
     });
   }
 
+  function isUserCurrentlyEditing() {
+    if (editingItemId !== null) return true;
+    const active = document.activeElement;
+    if (active && active.closest && active.closest('#results') && (active.tagName === 'INPUT' || active.tagName === 'SELECT')) {
+      return true;
+    }
+    return false;
+  }
+
   async function syncFromServer(isSilentBackground) {
     if (!authCreds.username || !authCreds.password) return;
-    if (!isSilentBackground) $('syncBtn').disabled = true;
+    if (isSilentBackground && isUserCurrentlyEditing()) return;
+
+    if (!isSilentBackground) {
+      editingItemId = null;
+      $('syncBtn').disabled = true;
+    }
     try {
       const res = await fetch(`${WEB_APP_URL}?action=getItems&user=${encodeURIComponent(authCreds.username)}&pass=${encodeURIComponent(authCreds.password)}&t=${Date.now()}`);
       const data = await res.json();
       if (data.status === 'success') {
+        if (isSilentBackground && isUserCurrentlyEditing()) return;
+
         const freshItems = parseSheetItems(data.items);
         if (isSilentBackground) detectRemoteItemChanges(freshItems);
         else lastKnownItemsMap = new Map(freshItems.map(it => [it.id, it]));
@@ -1156,10 +1228,6 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
           $('syncStatus').style.color = '#16834b';
           $('syncStatus').textContent = `✓ Synced ${items.length} items!`;
         }
-      } else if (data.status === 'error' && /Invalid|Denied/i.test(data.message || '')) {
-        localStorage.removeItem('talha_auth');
-        localStorage.removeItem('talha_user_cache');
-        location.reload();
       }
     } catch (e) {
     } finally {
@@ -1168,16 +1236,21 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
   }
 
   $('syncBtn').onclick = () => syncFromServer(false);
-  $('search').addEventListener('input', render);
+  $('search').addEventListener('input', () => {
+    editingItemId = null;
+    render();
+  });
 
   function startBackgroundPolling() {
-    if (pollingStarted) return;
-    pollingStarted = true;
     setInterval(() => {
-      if (authCreds.username && navigator.onLine) syncFromServer(true);
-    }, 12000);
+      if (authCreds.username && navigator.onLine && !isUserCurrentlyEditing()) {
+        syncFromServer(true);
+      }
+    }, 15000);
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && authCreds.username && navigator.onLine) syncFromServer(true);
+      if (!document.hidden && authCreds.username && navigator.onLine && !isUserCurrentlyEditing()) {
+        syncFromServer(true);
+      }
     });
   }
 
@@ -1191,7 +1264,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
   function addItemToBill(name, rate, buyPrice, qty) {
     const existing = billItems.find(b => b.name === name && Number(b.rate) === Number(rate));
     if (existing) existing.qty += Number(qty || 1);
-    else billItems.push({ uid: Date.now() + Math.random(), name, rate: Number(rate), buy: Number(buyPrice) || 0, qty: Number(qty) || 1 });
+    else billItems.push({ uid: Date.now() + Math.random(), name, rate: Number(rate), buy: Number(buyPrice) || 0, qty: Number(qty || 1) });
     updateBillBadge();
     renderBillTable();
   }
@@ -1648,21 +1721,8 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
     e.target.value = '';
   };
 
-  $('template').onclick = () => {
-    const csv = 'Item Name,Brand Name,Purchase Price,Profit Margin (%),Sell Price\r\n16A Switch,Havells,88,,120\r\n2MP Dome Camera,CP Plus,850,20,';
-    const a = document.createElement('a');
-    a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
-    a.download = 'sample-pricing-format.csv';
-    document.body.appendChild(a); a.click(); document.body.removeChild(a);
-  };
-
   $('billDate').value = new Date().toISOString().slice(0, 10);
 })();
-</script>
-<script>
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js');
-}
 </script>
 </body>
 </html>
