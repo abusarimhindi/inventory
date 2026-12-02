@@ -174,10 +174,12 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
 .btn-forgot-link{background:transparent;color:#245bd3;font-size:12.5px;font-weight:700;padding:4px 2px;min-height:auto;text-decoration:underline}
 .btn-forgot-link:hover{color:#1d4ed8}
 
-/* Forgot Password Modal */
+/* Modals (Forgot Password & TOTP QR Setup) */
 .modal-backdrop{position:fixed;inset:0;background:rgba(15,23,42,0.72);z-index:2600;display:none;align-items:center;justify-content:center;padding:16px}
 .modal-backdrop.open{display:flex}
-.modal-card{background:white;border-radius:16px;padding:22px;width:100%;max-width:380px;box-shadow:0 20px 45px rgba(0,0,0,0.4)}
+.modal-card{background:white;border-radius:16px;padding:22px;width:100%;max-width:390px;box-shadow:0 20px 45px rgba(0,0,0,0.4)}
+.qr-box{display:flex;flex-direction:column;align-items:center;justify-content:center;background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:14px;margin:10px 0}
+.secret-pill{font-family:monospace;font-size:13px;font-weight:700;background:#e2e8f0;color:#0f294a;padding:5px 10px;border-radius:6px;letter-spacing:1.2px;margin-top:8px;user-select:all}
 
 /* 80mm Receipt Preview Modal + Print Styles */
 .print-modal-backdrop{position:fixed;inset:0;background:rgba(15,23,42,0.7);z-index:2500;display:none;align-items:center;justify-content:center;padding:14px}
@@ -239,26 +241,26 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
     <input id="loginPass" type="password" placeholder="Password" style="margin-bottom:12px">
     <button type="button" id="loginBtn" style="width:100%;padding:11px">Login</button>
     <div class="forgot-link-row">
-      <button type="button" id="openForgotBtn" class="btn-forgot-link">Forgot Password?</button>
+      <button type="button" id="openForgotBtn" class="btn-forgot-link">Forgot Password (TOTP)?</button>
     </div>
     <div id="loginErr" style="color:#dc2626;font-size:13px;font-weight:700;margin-top:8px"></div>
   </div>
 </div>
 
-<!-- FORGOT PASSWORD MODAL -->
+<!-- FORGOT PASSWORD (TOTP AUTHENTICATOR) MODAL -->
 <div id="forgotModal" class="modal-backdrop">
   <div class="modal-card">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-      <strong style="font-size:17px;color:#0f294a">Reset Account Password</strong>
+      <strong style="font-size:17px;color:#0f294a">🔐 Reset Password via TOTP</strong>
       <button type="button" id="closeForgotBtn" class="secondary btn-sm">✕</button>
     </div>
-    <p style="font-size:12.5px;color:#64748b;margin:0 0 12px">Apna Username, Master Admin Key aur Naya Password daalein:</p>
+    <p style="font-size:12.5px;color:#64748b;margin:0 0 10px">Apne phone ke <strong>Google Authenticator</strong> app mein dikh raha 6-digit code daal kar naya password set karein:</p>
 
     <label for="fpUsername" style="margin-top:4px">Username</label>
     <input id="fpUsername" type="text" placeholder="e.g. admin or staff1">
 
-    <label for="fpAdminKey">Master Admin Password</label>
-    <input id="fpAdminKey" type="password" placeholder="Enter Master Admin Password">
+    <label for="fpTotpCode">6-Digit Authenticator Code</label>
+    <input id="fpTotpCode" type="text" inputmode="numeric" maxlength="6" placeholder="e.g. 482910" style="letter-spacing:3px;font-weight:700;text-align:center">
 
     <label for="fpNewPass">New Password</label>
     <input id="fpNewPass" type="password" placeholder="Enter new password">
@@ -266,8 +268,25 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
     <label for="fpConfirmPass">Confirm New Password</label>
     <input id="fpConfirmPass" type="password" placeholder="Re-enter new password">
 
-    <button type="button" id="resetPassSubmitBtn" class="success" style="width:100%;margin-top:14px">Update Password</button>
+    <button type="button" id="resetPassSubmitBtn" class="success" style="width:100%;margin-top:14px">Verify TOTP &amp; Update Password</button>
     <div id="fpStatusMsg" style="font-size:12.5px;font-weight:700;margin-top:10px"></div>
+  </div>
+</div>
+
+<!-- TOTP QR SETUP MODAL (FOR STAFF USERS TAB) -->
+<div id="totpSetupModal" class="modal-backdrop">
+  <div class="modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+      <strong style="font-size:16px;color:#0f294a">📱 Authenticator 2FA Setup</strong>
+      <button type="button" id="closeTotpSetupBtn" class="secondary btn-sm">✕</button>
+    </div>
+    <p style="font-size:12.5px;color:#475569;margin:0 0 8px">User <strong id="qrTargetUser"></strong> ke phone mein <strong>Google Authenticator</strong> khol kar yeh QR scan karein (password reset ke liye zaroori hai):</p>
+    <div class="qr-box">
+      <img id="qrCodeImg" src="" alt="TOTP QR Code" style="width:190px;height:190px;border-radius:8px;background:white;padding:6px">
+      <div style="font-size:11px;color:#64748b;margin-top:6px">Manual Setup Key (Base32):</div>
+      <div id="qrSecretText" class="secret-pill"></div>
+    </div>
+    <button type="button" id="doneTotpSetupBtn" class="success" style="width:100%;margin-top:8px">Done</button>
   </div>
 </div>
 
@@ -382,7 +401,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
       <section class="panel">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px">
           <strong style="font-size:17px">2. Customer Bill (<span id="uiBillNoLabel">001</span>)</strong>
-          <div class="row">
+          <div class="actions" style="margin-top:0">
             <input id="billCustName" type="text" placeholder="Customer Name (Optional)" style="width:210px;padding:8px 10px;font-size:14px">
             <input id="billDate" type="date" style="width:155px;padding:8px 10px;font-size:14px">
           </div>
@@ -462,11 +481,11 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
     <!-- 5. STAFF USERS (ADMIN ONLY) -->
     <div id="sec-users" class="app-sec hidden">
       <section class="panel">
-        <strong style="font-size:17px;display:block;margin-bottom:10px">Manage Staff Accounts &amp; Permissions</strong>
-        <div class="row" style="margin-bottom:12px">
-          <input id="uNewName" type="text" placeholder="Username" style="width:150px">
-          <input id="uNewPass" type="text" placeholder="Password" style="width:150px">
-          <select id="uNewRole" style="width:120px">
+        <strong style="font-size:17px;display:block;margin-bottom:10px">Manage Staff Accounts, Permissions &amp; TOTP 2FA</strong>
+        <div class="actions" style="margin-bottom:12px">
+          <input id="uNewName" type="text" placeholder="Username" style="width:140px">
+          <input id="uNewPass" type="text" placeholder="Password" style="width:140px">
+          <select id="uNewRole" style="width:110px">
             <option value="Staff">Staff</option>
             <option value="Admin">Admin</option>
           </select>
@@ -478,7 +497,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
         <div class="bill-table-wrap">
           <table class="bill-table">
             <thead>
-              <tr><th>Username</th><th>Role</th><th>Add</th><th>Edit</th><th>Delete</th><th>Action</th></tr>
+              <tr><th>Username</th><th>Role</th><th>Add</th><th>Edit</th><th>Delete</th><th>Authenticator 2FA</th><th>Action</th></tr>
             </thead>
             <tbody id="usersTableBody"></tbody>
           </table>
@@ -530,11 +549,11 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
   }
 
   // ==========================================
-  // FORGOT PASSWORD MODAL HANDLERS
+  // FORGOT PASSWORD (TOTP) MODAL HANDLERS
   // ==========================================
   $('openForgotBtn').onclick = () => {
     $('fpUsername').value = $('loginUser').value.trim();
-    $('fpAdminKey').value = '';
+    $('fpTotpCode').value = '';
     $('fpNewPass').value = '';
     $('fpConfirmPass').value = '';
     $('fpStatusMsg').textContent = '';
@@ -547,14 +566,19 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
 
   $('resetPassSubmitBtn').onclick = async () => {
     const uName = $('fpUsername').value.trim();
-    const adminKey = $('fpAdminKey').value.trim();
+    const totpCode = $('fpTotpCode').value.replace(/\s+/g, '');
     const newPass = $('fpNewPass').value.trim();
     const confPass = $('fpConfirmPass').value.trim();
     const statusEl = $('fpStatusMsg');
 
-    if (!uName || !adminKey || !newPass) {
+    if (!uName || !totpCode || !newPass) {
       statusEl.style.color = '#dc2626';
-      statusEl.textContent = 'Sabhi fields bharna zaroori hai.';
+      statusEl.textContent = 'Username, 6-digit Code aur New Password zaroori hai.';
+      return;
+    }
+    if (!/^\d{6}$/.test(totpCode)) {
+      statusEl.style.color = '#dc2626';
+      statusEl.textContent = 'Authenticator app se 6-digit number daalein.';
       return;
     }
     if (newPass !== confPass) {
@@ -564,17 +588,17 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
     }
 
     $('resetPassSubmitBtn').disabled = true;
-    $('resetPassSubmitBtn').textContent = 'Updating...';
+    $('resetPassSubmitBtn').textContent = 'Verifying TOTP...';
     statusEl.style.color = '#d97706';
-    statusEl.textContent = 'Verifying & updating password...';
+    statusEl.textContent = 'Checking 6-digit Authenticator code...';
 
     try {
       const res = await fetch(WEB_APP_URL, {
         method: 'POST',
         body: JSON.stringify({
-          action: 'resetPassword',
+          action: 'resetPasswordTotp',
           targetUsername: uName,
-          adminPassword: adminKey,
+          totpCode: totpCode,
           newPassword: newPass
         })
       });
@@ -587,16 +611,31 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
         setTimeout(() => $('forgotModal').classList.remove('open'), 1300);
       } else {
         statusEl.style.color = '#dc2626';
-        statusEl.textContent = data.message || 'Password reset failed.';
+        statusEl.textContent = data.message || 'Invalid TOTP Code.';
       }
     } catch (e) {
       statusEl.style.color = '#dc2626';
       statusEl.textContent = 'Network error. Check internet connection.';
     } finally {
       $('resetPassSubmitBtn').disabled = false;
-      $('resetPassSubmitBtn').textContent = 'Update Password';
+      $('resetPassSubmitBtn').textContent = 'Verify TOTP & Update Password';
     }
   };
+
+  // ==========================================
+  // TOTP QR SETUP MODAL FOR STAFF USERS
+  // ==========================================
+  window.showTotpQrModal = function(username, secret) {
+    const issuer = 'TalhaInventory';
+    const otpUri = `otpauth://totp/${encodeURIComponent(issuer)}:${encodeURIComponent(username)}?secret=${encodeURIComponent(secret)}&issuer=${encodeURIComponent(issuer)}`;
+    $('qrTargetUser').textContent = username;
+    $('qrSecretText').textContent = secret;
+    $('qrCodeImg').src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(otpUri)}`;
+    $('totpSetupModal').classList.add('open');
+  };
+
+  $('closeTotpSetupBtn').onclick = () => $('totpSetupModal').classList.remove('open');
+  $('doneTotpSetupBtn').onclick = () => $('totpSetupModal').classList.remove('open');
 
   // ==========================================
   // MS WORD STYLE SHUTTER MENU TOGGLE (▲ / ▼)
@@ -1650,12 +1689,32 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
             <td>${u.perms.add ? '✓' : '✕'}</td>
             <td>${u.perms.edit ? '✓' : '✕'}</td>
             <td>${u.perms.del ? '✓' : '✕'}</td>
+            <td style="white-space:nowrap">
+              <button type="button" class="btn-sm" style="background:#0f766e" onclick="showTotpQrModal('${escapeHtml(u.username)}', '${escapeHtml(u.totpSecret)}')">📱 QR Setup</button>
+              <button type="button" class="secondary btn-sm" onclick="regenerateUserTotp('${escapeHtml(u.username)}', '${escapeHtml(u.password)}', '${escapeHtml(u.role)}', ${u.perms.add}, ${u.perms.edit}, ${u.perms.del})">↻ New Key</button>
+            </td>
             <td>${u.username.toLowerCase() !== 'admin' ? `<button type="button" class="danger btn-sm" onclick="deleteStaffUser('${escapeHtml(u.username)}')">Delete</button>` : '-'}</td>
           </tr>
         `).join('');
       }
     } catch (e) {}
   }
+
+  window.regenerateUserTotp = async function(username, password, role, canAdd, canEdit, canDel) {
+    if (!confirm(`Generate a new Authenticator TOTP key for "${username}"? Purana QR code kaam karna band kar dega.`)) return;
+    const res = await postInventoryAction({
+      action: 'saveUser',
+      targetUser: {
+        username,
+        password,
+        role,
+        regenerateTotp: true,
+        perms: { add: canAdd, edit: canEdit, del: canDel, users: role === 'Admin' }
+      }
+    });
+    await loadUsersList();
+    if (res && res.totpSecret) showTotpQrModal(username, res.totpSecret);
+  };
 
   $('saveUserBtn').onclick = async () => {
     const targetUser = {
@@ -1665,9 +1724,12 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
       perms: { add: $('uPermAdd').checked, edit: $('uPermEdit').checked, del: $('uPermDel').checked, users: $('uNewRole').value === 'Admin' }
     };
     if (!targetUser.username || !targetUser.password) return;
-    await postInventoryAction({ action: 'saveUser', targetUser });
+    const res = await postInventoryAction({ action: 'saveUser', targetUser });
     $('uNewName').value = ''; $('uNewPass').value = '';
-    loadUsersList();
+    await loadUsersList();
+    if (res && res.totpSecret) {
+      showTotpQrModal(targetUser.username, res.totpSecret);
+    }
   };
 
   window.deleteStaffUser = async function(targetUsername) {
