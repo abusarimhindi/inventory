@@ -133,6 +133,41 @@ button.danger{background:#fff0f0;color:#a32828}
   white-space:nowrap;
 }
 
+/* Dynamic Brand Filter Chips Bar (Below the 3 Buttons) */
+.brand-filter-bar{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  margin-top:8px;
+  padding-top:8px;
+  border-top:1px dashed #cbd5e1;
+  overflow-x:auto;
+  scrollbar-width:none;
+  -ms-overflow-style:none;
+}
+.brand-filter-bar::-webkit-scrollbar{display:none}
+.brand-chip{
+  background:#f1f5f9;
+  color:#1e293b;
+  border:1px solid #cbd5e1;
+  padding:5px 11px;
+  border-radius:20px;
+  font-size:12px;
+  font-weight:700;
+  min-height:28px;
+  white-space:nowrap;
+  flex-shrink:0;
+  cursor:pointer;
+  transition:0.15s;
+}
+.brand-chip:hover{background:#e2e8f0}
+.brand-chip.active{
+  background:#0f294a;
+  color:white;
+  border-color:#0f294a;
+  box-shadow:0 2px 6px rgba(15,41,74,0.25);
+}
+
 input[type=text],input[type=number],input[type=password],input[type=date],select{padding:11px;border:1px solid #ccd4df;border-radius:8px;width:100%;font-size:15px;background:white}
 .voice-input-field{padding-right:44px!important}
 label{font-size:13px;color:#5c6878;display:block;margin:10px 0 5px;font-weight:600}
@@ -373,6 +408,8 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
           <label class="filebtn secondary" for="file" style="margin:0" id="uploadBtn">Import CSV</label>
           <input id="file" type="file" accept=".csv,.txt,text/csv">
         </div>
+        <!-- Dynamic Brand Filter Bar (Appears below the 3 buttons when searching an item) -->
+        <div id="brandFilterBar" class="brand-filter-bar hidden"></div>
         <div id="syncStatus" class="status-msg"></div>
       </section>
 
@@ -593,6 +630,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
   let editingBillId = null;
   let editingBillNo = null;
   let editingItemId = null;
+  let selectedSearchBrand = '';
 
   function escapeHtml(str) {
     return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
@@ -681,6 +719,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
 
   bindVoiceSearch($('voiceSearchBtn'), $('search'), () => {
     editingItemId = null;
+    selectedSearchBrand = '';
     render();
   });
 
@@ -1183,17 +1222,85 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
   }
 
   // ==========================================
-  // STACKED CARD LIST + HIDDEN BUY & MARGIN
+  // DYNAMIC BRAND FILTER CHIPS BAR + STACKED CARD LIST
   // ==========================================
+  function renderBrandFilterBar(baseFound, rawQuery) {
+    const bar = $('brandFilterBar');
+    if (!bar) return;
+
+    if (!rawQuery || !rawQuery.trim() || !baseFound.length) {
+      selectedSearchBrand = '';
+      bar.classList.add('hidden');
+      bar.innerHTML = '';
+      return;
+    }
+
+    const brandCounts = new Map();
+    baseFound.forEach(it => {
+      const b = String(it.brand || '').trim();
+      if (b) {
+        const key = b.toLowerCase();
+        if (!brandCounts.has(key)) brandCounts.set(key, { label: b, count: 0 });
+        brandCounts.get(key).count += 1;
+      }
+    });
+
+    if (brandCounts.size === 0) {
+      selectedSearchBrand = '';
+      bar.classList.add('hidden');
+      bar.innerHTML = '';
+      return;
+    }
+
+    if (selectedSearchBrand && !brandCounts.has(selectedSearchBrand.toLowerCase())) {
+      selectedSearchBrand = '';
+    }
+
+    const sortedBrands = Array.from(brandCounts.values()).sort((a, b) => a.label.localeCompare(b.label));
+    bar.innerHTML = '';
+
+    const allBtn = document.createElement('button');
+    allBtn.type = 'button';
+    allBtn.className = 'brand-chip' + (selectedSearchBrand === '' ? ' active' : '');
+    allBtn.textContent = `All (${baseFound.length})`;
+    allBtn.onclick = () => {
+      selectedSearchBrand = '';
+      render();
+    };
+    bar.append(allBtn);
+
+    sortedBrands.forEach(bObj => {
+      const isSelected = selectedSearchBrand.toLowerCase() === bObj.label.toLowerCase();
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'brand-chip' + (isSelected ? ' active' : '');
+      chip.textContent = `${bObj.label} (${bObj.count})`;
+      chip.onclick = () => {
+        selectedSearchBrand = isSelected ? '' : bObj.label;
+        render();
+      };
+      bar.append(chip);
+    });
+
+    bar.classList.remove('hidden');
+  }
+
   function render() {
     $('topItemCount').textContent = items.length;
-    $('invCount').textContent = items.length;
-    const found = filterItemsByQuery($('search').value);
+    const rawQuery = $('search').value;
+    const baseFound = filterItemsByQuery(rawQuery);
+    renderBrandFilterBar(baseFound, rawQuery);
+
+    const found = selectedSearchBrand
+      ? baseFound.filter(x => String(x.brand || '').trim().toLowerCase() === selectedSearchBrand.toLowerCase())
+      : baseFound;
+
+    $('invCount').textContent = rawQuery.trim() ? `${found.length} of ${items.length}` : items.length;
     const box = $('results');
     box.innerHTML = '';
 
     if (!found.length) {
-      box.innerHTML = '<div class="empty">' + ($('search').value ? 'No matching item found.' : 'No items yet.') + '</div>';
+      box.innerHTML = '<div class="empty">' + (rawQuery ? 'No matching item found.' : 'No items yet.') + '</div>';
       return;
     }
 
@@ -1425,6 +1532,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
   $('syncBtn').onclick = () => syncFromServer(false);
   $('search').addEventListener('input', () => {
     editingItemId = null;
+    selectedSearchBrand = '';
     render();
   });
 
