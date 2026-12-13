@@ -1,4 +1,4 @@
-const CACHE_NAME = 'retailer-dost-v3';
+const CACHE_NAME = 'retailer-dost-v4';
 const ASSETS = [
   './',
   './index.html',
