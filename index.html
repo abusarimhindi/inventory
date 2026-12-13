@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-  <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#0b192c">
+<link rel="manifest" href="./manifest.json">
 <link rel="apple-touch-icon" href="./icon.png">
-<title>Item Rate Finder & Billing</title>
+<title>Item Rate Finder &amp; Billing</title>
 <style>
 :root{font-family:Segoe UI,Roboto,Arial,sans-serif;color:#18212f;background:#f4f6f8}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -69,7 +69,7 @@ header{background:linear-gradient(135deg,#0b192c 0%,#16325c 100%);color:white;pa
 .search-panel{position:sticky;top:92px;z-index:90;padding:10px 12px;border-color:#cbd5e1;box-shadow:0 4px 16px rgba(15,23,42,0.08);transition:top 0.15s ease}
 body.menu-collapsed .search-panel{top:64px}
 
-/* Search Box + Voice Mic Button */
+/* Search & Input Box + Voice Mic Button */
 .search-box-wrap{position:relative;display:flex;align-items:center}
 .search{width:100%;font-size:15.5px;padding:10px 44px 10px 12px;border:2px solid #d7dee8;border-radius:10px;outline:none;background:white}
 .search:focus,input:focus,select:focus{border-color:#2864dc}
@@ -134,6 +134,7 @@ button.danger{background:#fff0f0;color:#a32828}
 }
 
 input[type=text],input[type=number],input[type=password],input[type=date],select{padding:11px;border:1px solid #ccd4df;border-radius:8px;width:100%;font-size:15px;background:white}
+.voice-input-field{padding-right:44px!important}
 label{font-size:13px;color:#5c6878;display:block;margin:10px 0 5px;font-weight:600}
 .formgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .pricegrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-top:4px}
@@ -395,12 +396,18 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
         <div class="formgrid">
           <div class="autocomplete-wrap">
             <label for="item">Item Name</label>
-            <input id="item" type="text" autocomplete="off" placeholder="Type item name (or existing word to clone)...">
+            <div class="search-box-wrap">
+              <input id="item" class="voice-input-field" type="text" autocomplete="off" placeholder="Type or speak item name...">
+              <button type="button" id="addItemVoiceBtn" class="btn-voice-mic" title="Speak Item Name" aria-label="Speak Item Name">🎤</button>
+            </div>
             <div id="itemSuggestions" class="autocomplete-list hidden"></div>
           </div>
           <div class="autocomplete-wrap">
             <label for="brand">Brand Name</label>
-            <input id="brand" type="text" autocomplete="off" placeholder="e.g. Anchor / Havells">
+            <div class="search-box-wrap">
+              <input id="brand" class="voice-input-field" type="text" autocomplete="off" placeholder="e.g. Anchor / Havells">
+              <button type="button" id="addBrandVoiceBtn" class="btn-voice-mic" title="Speak Brand Name" aria-label="Speak Brand Name">🎤</button>
+            </div>
             <div id="brandSuggestions" class="autocomplete-list hidden"></div>
           </div>
         </div>
@@ -592,7 +599,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
   }
 
   // ==========================================
-  // VOICE SEARCH HELPER (WEB SPEECH API)
+  // VOICE SEARCH & VOICE INPUT HELPER (WEB SPEECH API)
   // ==========================================
   let activeRecognition = null;
   let activeVoiceBtn = null;
@@ -603,7 +610,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
 
     btnEl.onclick = () => {
       if (!SpeechRec) {
-        alert('Aapke browser mein Voice Search supported nahi hai. Please Chrome browser use karein.');
+        alert('Is browser mein Voice input supported nahi hai.');
         return;
       }
 
@@ -618,6 +625,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
 
       const rec = new SpeechRec();
       rec.lang = 'en-IN';
+      rec.continuous = false;
       rec.interimResults = true;
       rec.maxAlternatives = 1;
 
@@ -627,7 +635,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
 
       btnEl.classList.add('listening');
       btnEl.textContent = '🔴';
-      inputEl.placeholder = 'Listening... Speak item or brand name';
+      inputEl.placeholder = 'Listening... Speak now';
 
       rec.onresult = (event) => {
         let transcript = '';
@@ -635,13 +643,19 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
           transcript += event.results[i][0].transcript;
         }
         const cleaned = transcript.replace(/[.,!?]+$/g, '').trim();
-        inputEl.value = cleaned;
-        if (typeof onResultCallback === 'function') onResultCallback();
+        if (cleaned) {
+          inputEl.value = cleaned;
+          if (typeof onResultCallback === 'function') onResultCallback();
+        }
       };
 
       rec.onerror = (event) => {
-        if (event.error === 'not-allowed') {
-          alert('Microphone permission denied. Please allow mic access in browser settings.');
+        if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+          alert('Mic blocked hai (' + event.error + '). Google App aur Chrome dono ko Microphone permission dein.');
+        } else if (event.error === 'no-speech') {
+          alert('Koi awaaz sunai nahi di. Mic dabakar turant bolein.');
+        } else if (event.error === 'audio-capture') {
+          alert('Microphone busy hai.');
         }
       };
 
@@ -672,6 +686,14 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
 
   bindVoiceSearch($('billVoiceSearchBtn'), $('billSearch'), () => {
     renderBillQuickList();
+  });
+
+  bindVoiceSearch($('addItemVoiceBtn'), $('item'), () => {
+    $('item').dispatchEvent(new Event('input'));
+  });
+
+  bindVoiceSearch($('addBrandVoiceBtn'), $('brand'), () => {
+    $('brand').dispatchEvent(new Event('input'));
   });
 
   // ==========================================
@@ -1912,7 +1934,8 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
   $('billDate').value = new Date().toISOString().slice(0, 10);
 })();
 </script>
-  <script>
+
+<script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
