@@ -66,8 +66,42 @@ header{background:linear-gradient(135deg,#0b192c 0%,#16325c 100%);color:white;pa
 .search-panel{position:sticky;top:92px;z-index:90;padding:10px 12px;border-color:#cbd5e1;box-shadow:0 4px 16px rgba(15,23,42,0.08);transition:top 0.15s ease}
 body.menu-collapsed .search-panel{top:64px}
 
-.search{width:100%;font-size:15.5px;padding:10px 12px;border:2px solid #d7dee8;border-radius:10px;outline:none;background:white}
+/* Search Box + Voice Mic Button */
+.search-box-wrap{position:relative;display:flex;align-items:center}
+.search{width:100%;font-size:15.5px;padding:10px 44px 10px 12px;border:2px solid #d7dee8;border-radius:10px;outline:none;background:white}
 .search:focus,input:focus,select:focus{border-color:#2864dc}
+.btn-voice-mic{
+  position:absolute;
+  right:6px;
+  top:50%;
+  transform:translateY(-50%);
+  width:34px;
+  height:34px;
+  min-height:34px;
+  padding:0;
+  border-radius:8px;
+  background:#eff6ff;
+  color:#1d4ed8;
+  border:1px solid #bfdbfe;
+  font-size:16px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  cursor:pointer;
+  transition:0.18s;
+}
+.btn-voice-mic:hover{background:#dbeafe}
+.btn-voice-mic.listening{
+  background:#dc2626;
+  color:white;
+  border-color:#b91c1c;
+  animation:micPulse 1s infinite;
+}
+@keyframes micPulse{
+  0%{box-shadow:0 0 0 0 rgba(220,38,38,0.55)}
+  70%{box-shadow:0 0 0 8px rgba(220,38,38,0)}
+  100%{box-shadow:0 0 0 0 rgba(220,38,38,0)}
+}
 
 button,.filebtn{border:0;border-radius:9px;padding:10px 14px;font-weight:600;cursor:pointer;background:#245bd3;color:white;font-size:13px;transition:0.2s;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px}
 button:disabled,.filebtn:disabled{opacity:0.6;cursor:not-allowed}
@@ -325,7 +359,10 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
     <!-- 1. ITEMS SEARCH -->
     <div id="sec-search" class="app-sec">
       <section class="panel search-panel">
-        <input id="search" class="search" type="search" placeholder="Search item or brand…" autofocus>
+        <div class="search-box-wrap">
+          <input id="search" class="search" type="search" placeholder="Search item or brand (or tap mic)…" autofocus>
+          <button type="button" id="voiceSearchBtn" class="btn-voice-mic" title="Search by Voice" aria-label="Search by Voice">🎤</button>
+        </div>
         <div class="search-actions-row">
           <button type="button" id="syncBtn">Sync Cloud</button>
           <button type="button" class="success" id="dashboardAddBtn">Add New Item</button>
@@ -394,7 +431,10 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
           <strong style="font-size:17px">1. Select Product from Inventory</strong>
           <span style="background:#e0f2fe;color:#0369a1;padding:4px 10px;border-radius:6px;font-size:13px;font-weight:700" id="currentBillNoBadge">Bill No: 001</span>
         </div>
-        <input id="billSearch" class="search" type="search" placeholder="Type product name or brand to add..." style="margin-top:10px;font-size:16px;padding:11px">
+        <div class="search-box-wrap" style="margin-top:10px">
+          <input id="billSearch" class="search" type="search" placeholder="Type or speak product name..." style="font-size:16px;padding:11px 44px 11px 12px">
+          <button type="button" id="billVoiceSearchBtn" class="btn-voice-mic" title="Search Bill Item by Voice" aria-label="Search Bill Item by Voice">🎤</button>
+        </div>
         <div id="billQuickList" class="quick-pick-list"></div>
       </section>
 
@@ -547,6 +587,89 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
   function escapeHtml(str) {
     return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
   }
+
+  // ==========================================
+  // VOICE SEARCH HELPER (WEB SPEECH API)
+  // ==========================================
+  let activeRecognition = null;
+  let activeVoiceBtn = null;
+
+  function bindVoiceSearch(btnEl, inputEl, onResultCallback) {
+    if (!btnEl || !inputEl) return;
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    btnEl.onclick = () => {
+      if (!SpeechRec) {
+        alert('Aapke browser mein Voice Search supported nahi hai. Please Chrome browser use karein.');
+        return;
+      }
+
+      if (activeRecognition) {
+        try { activeRecognition.stop(); } catch (e) {}
+        if (activeVoiceBtn === btnEl) {
+          activeRecognition = null;
+          activeVoiceBtn = null;
+          return;
+        }
+      }
+
+      const rec = new SpeechRec();
+      rec.lang = 'en-IN';
+      rec.interimResults = true;
+      rec.maxAlternatives = 1;
+
+      const origPlaceholder = inputEl.placeholder;
+      activeRecognition = rec;
+      activeVoiceBtn = btnEl;
+
+      btnEl.classList.add('listening');
+      btnEl.textContent = '🔴';
+      inputEl.placeholder = 'Listening... Speak item or brand name';
+
+      rec.onresult = (event) => {
+        let transcript = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          transcript += event.results[i][0].transcript;
+        }
+        const cleaned = transcript.replace(/[.,!?]+$/g, '').trim();
+        inputEl.value = cleaned;
+        if (typeof onResultCallback === 'function') onResultCallback();
+      };
+
+      rec.onerror = (event) => {
+        if (event.error === 'not-allowed') {
+          alert('Microphone permission denied. Please allow mic access in browser settings.');
+        }
+      };
+
+      rec.onend = () => {
+        btnEl.classList.remove('listening');
+        btnEl.textContent = '🎤';
+        inputEl.placeholder = origPlaceholder;
+        if (activeRecognition === rec) {
+          activeRecognition = null;
+          activeVoiceBtn = null;
+        }
+      };
+
+      try {
+        rec.start();
+      } catch (e) {
+        btnEl.classList.remove('listening');
+        btnEl.textContent = '🎤';
+        inputEl.placeholder = origPlaceholder;
+      }
+    };
+  }
+
+  bindVoiceSearch($('voiceSearchBtn'), $('search'), () => {
+    editingItemId = null;
+    render();
+  });
+
+  bindVoiceSearch($('billVoiceSearchBtn'), $('billSearch'), () => {
+    renderBillQuickList();
+  });
 
   // ==========================================
   // FORGOT PASSWORD (TOTP) MODAL HANDLERS
