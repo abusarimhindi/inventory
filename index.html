@@ -301,6 +301,46 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
   .item-controls{width:100%;display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px;margin-top:10px}
   .item-controls button{width:100%;padding:8px 4px;font-size:12px}
 }
+/* Stock Record & Transfer Tab Styles */
+.stock-kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+.stock-kpi-card{background:linear-gradient(135deg,#0f294a 0%,#1e3a8a 100%);color:white;border-radius:12px;padding:12px 14px;box-shadow:0 4px 12px rgba(15,41,74,0.18)}
+.stock-kpi-card.godown{background:linear-gradient(135deg,#78350f 0%,#b45309 100%)}
+.stock-kpi-card.total{background:linear-gradient(135deg,#065f46 0%,#059669 100%)}
+.stock-kpi-card.wanting{background:linear-gradient(135deg,#991b1b 0%,#dc2626 100%);cursor:pointer}
+.stock-kpi-card.wanting:hover{filter:brightness(1.06)}
+.stock-kpi-lbl{font-size:11.5px;opacity:0.9;font-weight:700;text-transform:uppercase;letter-spacing:0.3px}
+.stock-kpi-val{font-size:22px;font-weight:900;margin-top:2px;line-height:1.15}
+.stock-kpi-sub{font-size:11px;opacity:0.88;margin-top:2px}
+.stock-qty-grid{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:10px;margin-top:6px;align-items:end}
+.wanting-panel{border:2px solid #fca5a5 !important;background:#fef2f2 !important}
+.wanting-row{background:#fff5f5 !important}
+.wanting-title{color:#b91c1c;font-size:16px;font-weight:800;display:flex;align-items:center;gap:6px}
+.stk-badge-want{background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;padding:2px 8px;border-radius:6px;font-weight:800;font-size:12px;display:inline-block}
+.min-hint{font-size:11px;color:#64748b;margin-top:3px;line-height:1.3}
+.stock-pill.want-pill{border-color:#fca5a5;color:#b91c1c;background:#fef2f2}
+.stock-pill.want-pill.active{background:#dc2626;color:white;border-color:#dc2626}
+.stock-total-box{background:#ecfdf5;border:2px solid #6ee7b7;color:#065f46;border-radius:8px;padding:10px 12px;text-align:center;font-weight:800;font-size:18px;min-height:44px;display:flex;align-items:center;justify-content:center}
+.stock-transfer-box{background:#f8fafc;border:1.5px dashed #94a3b8;border-radius:11px;padding:12px;margin-top:12px}
+.stock-transfer-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.btn-to-godown{background:#b45309;color:white;flex:1;min-width:140px}
+.btn-to-godown:hover{background:#92400e}
+.btn-to-shop{background:#0369a1;color:white;flex:1;min-width:140px}
+.btn-to-shop:hover{background:#075985}
+.stock-pill-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.stock-pill{background:#f1f5f9;color:#1e293b;border:1px solid #cbd5e1;padding:5px 12px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;min-height:30px}
+.stock-pill.active{background:#0f294a;color:white;border-color:#0f294a}
+.stk-badge-shop{background:#dbeafe;color:#1e40af;padding:2px 8px;border-radius:6px;font-weight:800;font-size:12.5px}
+.stk-badge-godown{background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:6px;font-weight:800;font-size:12.5px}
+.stk-badge-total{background:#dcfce7;color:#166534;padding:2px 8px;border-radius:6px;font-weight:800;font-size:12.5px}
+.new-item-notice{background:#fef9c3;border:1px solid #fde047;color:#854d0e;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;margin-top:8px}
+@media(max-width:600px){
+  .stock-kpi-grid{grid-template-columns:1fr 1fr;gap:6px}
+  .stock-kpi-card{padding:9px 10px}
+  .stock-kpi-val{font-size:18px}
+  .stock-kpi-lbl{font-size:10.5px}
+  .stock-qty-grid{grid-template-columns:1fr 1fr;gap:8px}
+  .stock-qty-grid > div:last-child{grid-column:auto}
+}
 </style>
 </head>
 <body>
@@ -384,6 +424,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
       <button type="button" class="menu-nav-btn" data-sec="sec-add">Add New Items</button>
       <button type="button" class="menu-nav-btn" data-sec="sec-billing">Billing <span class="menu-badge" id="billBadgeCount">0</span></button>
       <button type="button" class="menu-nav-btn" data-sec="sec-history">Billing History <span class="menu-badge" id="histBadgeCount" style="background:#0f766e">0</span></button>
+      <button type="button" class="menu-nav-btn" data-sec="sec-stock">Stock Entry <span class="menu-badge" id="stockBadgeCount" style="background:#b45309">0</span></button>
       <button type="button" class="menu-nav-btn hidden" id="usersTabBtn" data-sec="sec-users">Staff Users</button>
     </div>
   </header>
@@ -566,7 +607,162 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
       </section>
     </div>
 
-    <!-- 5. STAFF USERS (ADMIN ONLY) -->
+    <!-- 5. STOCK ENTRY & SHOP/GODOWN TRANSFER -->
+    <div id="sec-stock" class="app-sec hidden">
+      <div class="stock-kpi-grid">
+        <div class="stock-kpi-card">
+          <div class="stock-kpi-lbl">In Shop</div>
+          <div class="stock-kpi-val" id="kpiShopQty">0</div>
+          <div class="stock-kpi-sub"><span id="kpiShopItems">0</span> items</div>
+        </div>
+        <div class="stock-kpi-card godown">
+          <div class="stock-kpi-lbl">In Godown</div>
+          <div class="stock-kpi-val" id="kpiGodownQty">0</div>
+          <div class="stock-kpi-sub"><span id="kpiGodownItems">0</span> items</div>
+        </div>
+        <div class="stock-kpi-card total">
+          <div class="stock-kpi-lbl">Total Stock</div>
+          <div class="stock-kpi-val" id="kpiTotalQty">0</div>
+          <div class="stock-kpi-sub"><span id="kpiTotalItems">0</span> items</div>
+        </div>
+        <div class="stock-kpi-card wanting" id="kpiWantingCard" title="Jump to Wanting List">
+          <div class="stock-kpi-lbl">Wanting (Short)</div>
+          <div class="stock-kpi-val" id="kpiWantingCount">0</div>
+          <div class="stock-kpi-sub">items to order</div>
+        </div>
+      </div>
+
+      <section class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+          <strong style="font-size:17px">Stock Entry &amp; Transfer</strong>
+          <div style="display:flex;gap:6px">
+            <button type="button" class="secondary btn-sm" id="stockClearFormBtn">Clear</button>
+            <button type="button" class="btn-sm" id="stockSyncBtn">Refresh Stock</button>
+          </div>
+        </div>
+
+        <div class="autocomplete-wrap">
+          <label for="stkItemName" style="margin-top:4px">Item Name (type any word to search inventory, or type a new item)</label>
+          <div class="search-box-wrap">
+            <input id="stkItemName" class="voice-input-field" type="text" autocomplete="off" placeholder="Type any word (e.g. mcb, anchor, 9w, wire)...">
+            <button type="button" id="stkVoiceBtn" class="btn-voice-mic" title="Speak Item Name" aria-label="Speak Item Name">🎤</button>
+          </div>
+          <div id="stkSuggestions" class="autocomplete-list hidden"></div>
+        </div>
+
+        <div id="stkNewItemNote" class="new-item-notice hidden">
+          ℹ️ Ye item Inventory list mein nahi hai — Save Stock karte hi ye <strong>automatically Inventory list mein bhi add</strong> ho jayega!
+        </div>
+
+        <div class="formgrid" style="margin-top:6px">
+          <div>
+            <label for="stkBrand">Brand (optional / auto-filled)</label>
+            <input id="stkBrand" type="text" placeholder="e.g. Anchor / Havells">
+          </div>
+          <div id="stkNewPriceWrap" class="hidden" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <div>
+              <label for="stkBuy">Buy ₹ (optional)</label>
+              <input id="stkBuy" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0">
+            </div>
+            <div>
+              <label for="stkSell">Sell ₹ (optional)</label>
+              <input id="stkSell" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0">
+            </div>
+          </div>
+        </div>
+
+        <div class="stock-qty-grid">
+          <div>
+            <label for="stkInShop">🏪 Stock In Shop</label>
+            <input id="stkInShop" type="number" inputmode="numeric" min="0" step="1" value="0">
+          </div>
+          <div>
+            <label for="stkInGodown">🏬 Stock In Godown</label>
+            <input id="stkInGodown" type="number" inputmode="numeric" min="0" step="1" value="0">
+          </div>
+          <div>
+            <label for="stkMinLevel">⚠️ Min Stock (Alert)</label>
+            <input id="stkMinLevel" type="number" inputmode="numeric" min="0" step="1" value="5" placeholder="5">
+          </div>
+          <div>
+            <label>📦 Total Stock</label>
+            <div class="stock-total-box" id="stkTotalLive">0</div>
+          </div>
+        </div>
+        <div class="min-hint">Tip: Normal item = <strong>5</strong> &bull; Mahnga item (geyser/fan/pump) = <strong>1</strong> &bull; No Alert (wanting se bahar) = <strong>0</strong></div>
+
+        <div class="actions" style="margin-top:12px">
+          <button type="button" class="success" id="saveStockBtn" style="flex:1">💾 Save Stock Record</button>
+        </div>
+
+        <div class="stock-transfer-box">
+          <strong style="font-size:13.5px;color:#0f294a">Quick Stock Transfer (Shop ⇄ Godown)</strong>
+          <div class="stock-transfer-row">
+            <input id="stkTransferQty" type="number" inputmode="numeric" min="1" step="1" placeholder="Qty" style="width:90px;font-weight:800;text-align:center">
+            <button type="button" class="btn-to-godown" id="btnSendToGodown">📤 Send to Godown</button>
+            <button type="button" class="btn-to-shop" id="btnSendToShop">📥 Send to Shop</button>
+          </div>
+        </div>
+
+        <div id="stkStatusMsg" class="status-msg" style="margin-top:8px;font-size:13px"></div>
+      </section>
+
+      <!-- SEPARATE WANTING LIST (SHORT STOCK - RED) -->
+      <section class="panel wanting-panel" id="stkWantingPanel">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+          <div class="wanting-title">🚨 Wanting List — Short Stock (<span id="wantingListCount">0</span>)</div>
+          <button type="button" class="danger btn-sm" id="copyWantingBtn">📋 Copy List</button>
+        </div>
+        <div class="min-hint" style="color:#991b1b;margin-bottom:8px">Yahan sirf wahi items dikhte hain jinka <strong>Total Stock ≤ Min Stock</strong> hai (jinka Min Stock <strong>0</strong> hai, wo yahan nahi aate).</div>
+        <div class="bill-table-wrap">
+          <table class="bill-table">
+            <thead>
+              <tr>
+                <th style="color:#991b1b">Item / Brand</th>
+                <th style="text-align:center;color:#991b1b">Current</th>
+                <th style="text-align:center;color:#991b1b">Min</th>
+                <th style="text-align:center;color:#991b1b">Status / Need</th>
+                <th style="text-align:center;color:#991b1b">Action</th>
+              </tr>
+            </thead>
+            <tbody id="stkWantingBody">
+              <tr><td colspan="5" style="text-align:center;color:#15803d;font-weight:700;padding:12px">✅ Koi item short nahi hai!</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+          <strong style="font-size:16px">All Stock Records (<span id="stkTableCount">0</span>)</strong>
+        </div>
+        <input id="stkTableSearch" class="search" type="search" placeholder="Search stock table by item or brand..." style="margin-top:8px;font-size:14.5px;padding:9px 12px">
+        <div class="stock-pill-row">
+          <button type="button" class="stock-pill active" data-stk-filter="all">All Stock</button>
+          <button type="button" class="stock-pill" data-stk-filter="shop">In Shop</button>
+          <button type="button" class="stock-pill" data-stk-filter="godown">In Godown</button>
+          <button type="button" class="stock-pill want-pill" data-stk-filter="low">🚨 Wanting / Short</button>
+        </div>
+        <div class="bill-table-wrap">
+          <table class="bill-table">
+            <thead>
+              <tr>
+                <th>Item / Brand</th>
+                <th style="text-align:center">Shop</th>
+                <th style="text-align:center">Godown</th>
+                <th style="text-align:center">Total</th>
+                <th style="text-align:center">Action</th>
+              </tr>
+            </thead>
+            <tbody id="stkTableBody">
+              <tr><td colspan="5" class="empty">No stock records yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- 6. STAFF USERS (ADMIN ONLY) -->
     <div id="sec-users" class="app-sec hidden">
       <section class="panel">
         <strong style="font-size:17px;display:block;margin-bottom:10px">Manage Staff Accounts, Permissions &amp; TOTP 2FA</strong>
@@ -1049,6 +1245,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
     }
     render();
     loadBillsHistory();
+    loadStockRecords();
     startBackgroundPolling();
   }
 
@@ -1078,6 +1275,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
     if (secId === 'sec-add') $('item').focus();
     if (secId === 'sec-billing') { refreshCurrentBillNoUI(); renderBillQuickList(); renderBillTable(); }
     if (secId === 'sec-history') { renderSavedBillsList(); loadBillsHistory(); }
+    if (secId === 'sec-stock') { renderStockKPIs(); renderStockTable(); loadStockRecords(); $('stkItemName').focus(); }
   }
 
   document.querySelectorAll('.menu-nav-btn[data-sec]').forEach(btn => {
@@ -2088,6 +2286,414 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
   };
 
   $('billDate').value = new Date().toISOString().slice(0, 10);
+
+  // ==========================================
+  // STOCK RECORD ENTRY & SHOP ⇄ GODOWN TRANSFER
+  // ==========================================
+  let stockRecords = JSON.parse(localStorage.getItem('talha_stock_cache') || '[]');
+  let selectedStockId = '';
+  let activeStockFilter = 'all';
+
+  function findInventoryMatch(name) {
+    const low = String(name || '').trim().toLowerCase();
+    if (!low) return null;
+    return items.find(x => String(x.name || '').trim().toLowerCase() === low) || null;
+  }
+
+  function findStockRecordByNameOrId(id, name) {
+    const idStr = String(id || '').trim();
+    const low = String(name || '').trim().toLowerCase();
+    return stockRecords.find(r => (idStr && String(r.id || '').trim() === idStr) || (low && String(r.name || '').trim().toLowerCase() === low)) || null;
+  }
+
+  function updateStockLiveTotal() {
+    const s = Math.max(0, Number($('stkInShop').value) || 0);
+    const g = Math.max(0, Number($('stkInGodown').value) || 0);
+    $('stkTotalLive').textContent = s + g;
+  }
+
+  function refreshNewItemNotice() {
+    const nm = $('stkItemName').value.trim();
+    const invHit = nm ? findInventoryMatch(nm) : true;
+    const isNew = Boolean(nm && !invHit);
+    $('stkNewItemNote').classList.toggle('hidden', !isNew);
+    $('stkNewPriceWrap').classList.toggle('hidden', !isNew);
+  }
+
+  function getStockMinLevel(r) {
+    if (!r || r.minLevel === undefined || r.minLevel === null || String(r.minLevel).trim() === '') return 5;
+    return Math.max(0, Math.floor(Number(r.minLevel) || 0));
+  }
+
+  function isStockWanting(r) {
+    const sh = Math.max(0, Number(r && r.inShop) || 0);
+    const gd = Math.max(0, Number(r && r.inGodown) || 0);
+    const tot = sh + gd;
+    const minL = getStockMinLevel(r);
+    return minL > 0 && tot <= minL;
+  }
+
+  function renderStockKPIs() {
+    let shopUnits = 0, godownUnits = 0, shopCount = 0, godownCount = 0, wantCount = 0;
+    stockRecords.forEach(r => {
+      const sh = Math.max(0, Number(r.inShop) || 0);
+      const gd = Math.max(0, Number(r.inGodown) || 0);
+      shopUnits += sh;
+      godownUnits += gd;
+      if (sh > 0) shopCount++;
+      if (gd > 0) godownCount++;
+      if (isStockWanting(r)) wantCount++;
+    });
+    if ($('kpiShopQty')) $('kpiShopQty').textContent = shopUnits.toLocaleString('en-IN');
+    if ($('kpiShopItems')) $('kpiShopItems').textContent = shopCount;
+    if ($('kpiGodownQty')) $('kpiGodownQty').textContent = godownUnits.toLocaleString('en-IN');
+    if ($('kpiGodownItems')) $('kpiGodownItems').textContent = godownCount;
+    if ($('kpiTotalQty')) $('kpiTotalQty').textContent = (shopUnits + godownUnits).toLocaleString('en-IN');
+    if ($('kpiTotalItems')) $('kpiTotalItems').textContent = stockRecords.length;
+    if ($('kpiWantingCount')) $('kpiWantingCount').textContent = wantCount;
+    if ($('stockBadgeCount')) $('stockBadgeCount').textContent = wantCount > 0 ? `${wantCount}!` : stockRecords.length;
+    if ($('stockBadgeCount')) $('stockBadgeCount').style.background = wantCount > 0 ? '#dc2626' : '#b45309';
+    renderWantingList();
+  }
+
+  function renderWantingList() {
+    const tbody = $('stkWantingBody');
+    if (!tbody) return;
+    const shortItems = stockRecords.filter(isStockWanting).sort((a, b) => {
+      const ta = (Number(a.inShop) || 0) + (Number(a.inGodown) || 0);
+      const tb = (Number(b.inShop) || 0) + (Number(b.inGodown) || 0);
+      return ta - tb || String(a.name || '').localeCompare(String(b.name || ''));
+    });
+    if ($('wantingListCount')) $('wantingListCount').textContent = shortItems.length;
+    tbody.innerHTML = '';
+    if (!shortItems.length) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#15803d;font-weight:700;padding:12px">✅ Koi item short nahi hai! Sabhi items safe stock mein hain.</td></tr>';
+      return;
+    }
+    shortItems.forEach(r => {
+      const sh = Math.max(0, Number(r.inShop) || 0);
+      const gd = Math.max(0, Number(r.inGodown) || 0);
+      const tot = sh + gd;
+      const minL = getStockMinLevel(r);
+      const diff = minL - tot;
+      const statusTxt = tot === 0 ? 'OUT (0)' : (diff > 0 ? `Short by ${diff}` : 'At Min Limit');
+      const tr = document.createElement('tr');
+      tr.className = 'wanting-row';
+      tr.innerHTML = `
+        <td><strong style="color:#991b1b">${escapeHtml(r.name)}</strong>${r.brand ? `<div style="font-size:11px;color:#b91c1c;font-weight:700">${escapeHtml(r.brand)}</div>` : ''}</td>
+        <td style="text-align:center"><span class="stk-badge-want">${tot}</span><div style="font-size:10px;color:#7f1d1d">S:${sh} G:${gd}</div></td>
+        <td style="text-align:center;font-weight:800;color:#991b1b">${minL}</td>
+        <td style="text-align:center"><span class="stk-badge-want">${statusTxt}</span></td>
+        <td style="text-align:center;white-space:nowrap">
+          <button type="button" class="secondary btn-sm btn-want-edit">Update</button>
+        </td>
+      `;
+      tr.querySelector('.btn-want-edit').addEventListener('click', () => {
+        loadStockFormRecord(r, findInventoryMatch(r.name));
+        $('stkInShop').focus();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+      tbody.append(tr);
+    });
+  }
+
+  function loadStockFormRecord(rec, invItem) {
+    selectedStockId = (rec && rec.id) || (invItem && invItem.id) || '';
+    $('stkItemName').value = (rec && rec.name) || (invItem && invItem.name) || '';
+    $('stkBrand').value = (rec && rec.brand) || (invItem && invItem.brand) || '';
+    $('stkInShop').value = rec ? (Number(rec.inShop) || 0) : 0;
+    $('stkInGodown').value = rec ? (Number(rec.inGodown) || 0) : 0;
+    if ($('stkMinLevel')) $('stkMinLevel').value = rec ? getStockMinLevel(rec) : 5;
+    $('stkTransferQty').value = '';
+    updateStockLiveTotal();
+    refreshNewItemNotice();
+  }
+
+  function renderStockTable() {
+    const tbody = $('stkTableBody');
+    if (!tbody) return;
+    const q = ($('stkTableSearch') && $('stkTableSearch').value || '').trim().toLowerCase();
+    const terms = q.split(/\s+/).filter(Boolean);
+    const filtered = stockRecords.filter(r => {
+      const sh = Math.max(0, Number(r.inShop) || 0);
+      const gd = Math.max(0, Number(r.inGodown) || 0);
+      const tot = sh + gd;
+      if (activeStockFilter === 'shop' && sh <= 0) return false;
+      if (activeStockFilter === 'godown' && gd <= 0) return false;
+      if (activeStockFilter === 'low' && !isStockWanting(r)) return false;
+      if (!terms.length) return true;
+      const hay = (String(r.name || '') + ' ' + String(r.brand || '')).toLowerCase();
+      return terms.every(t => hay.includes(t));
+    }).sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+
+    if ($('stkTableCount')) $('stkTableCount').textContent = filtered.length;
+    tbody.innerHTML = '';
+    if (!filtered.length) {
+      tbody.innerHTML = '<tr><td colspan="5" class="empty">No matching stock records found.</td></tr>';
+      return;
+    }
+
+    filtered.forEach(r => {
+      const sh = Math.max(0, Number(r.inShop) || 0);
+      const gd = Math.max(0, Number(r.inGodown) || 0);
+      const tot = sh + gd;
+      const minL = getStockMinLevel(r);
+      const want = isStockWanting(r);
+      const tr = document.createElement('tr');
+      if (want) tr.className = 'wanting-row';
+      const minTxt = minL === 0 ? 'No Alert' : `Min: ${minL}`;
+      tr.innerHTML = `
+        <td><strong${want ? ' style="color:#991b1b"' : ''}>${escapeHtml(r.name)}</strong>${want ? ' <span class="stk-badge-want" style="font-size:10px;padding:1px 5px">SHORT</span>' : ''}${r.brand ? `<div style="font-size:11px;color:${want ? '#b91c1c' : '#0055ff'};font-weight:700">${escapeHtml(r.brand)}</div>` : ''}</td>
+        <td style="text-align:center"><span class="stk-badge-shop">${sh}</span></td>
+        <td style="text-align:center"><span class="stk-badge-godown">${gd}</span></td>
+        <td style="text-align:center"><span class="${want ? 'stk-badge-want' : 'stk-badge-total'}">${tot}</span><div style="font-size:10px;color:#64748b;margin-top:2px">${minTxt}</div></td>
+        <td style="text-align:center;white-space:nowrap">
+          <button type="button" class="secondary btn-sm btn-stk-edit">Edit</button>
+          <button type="button" class="danger btn-sm btn-stk-del">✕</button>
+        </td>
+      `;
+      tr.querySelector('.btn-stk-edit').addEventListener('click', () => {
+        loadStockFormRecord(r, findInventoryMatch(r.name));
+        $('stkInShop').focus();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+      tr.querySelector('.btn-stk-del').addEventListener('click', async () => {
+        if (!confirm(`Delete stock record for "${r.name}"?`)) return;
+        const res = await postInventoryAction({ action: 'deleteStock', id: r.id, name: r.name });
+        if (res.status === 'ok') {
+          stockRecords = stockRecords.filter(x => !(String(x.id) === String(r.id) && String(x.name) === String(r.name)));
+          localStorage.setItem('talha_stock_cache', JSON.stringify(stockRecords));
+          renderStockKPIs();
+          renderStockTable();
+        } else {
+          alert(res.message || 'Delete permission denied.');
+        }
+      });
+      tbody.append(tr);
+    });
+  }
+
+  async function loadStockRecords() {
+    if (!authCreds.username || !authCreds.password) return;
+    try {
+      const data = await postInventoryAction({ action: 'getStock' });
+      if (data && data.status === 'success' && Array.isArray(data.stock)) {
+        stockRecords = data.stock;
+        localStorage.setItem('talha_stock_cache', JSON.stringify(stockRecords));
+        renderStockKPIs();
+        renderStockTable();
+      }
+    } catch (e) {}
+  }
+
+  function setStkStatus(msg, isOk) {
+    const el = $('stkStatusMsg');
+    if (!el) return;
+    el.style.color = isOk ? '#16834b' : '#dc2626';
+    el.textContent = msg || '';
+  }
+
+  // Smart any-word autocomplete dropdown for Stock Entry (searches Inventory + Stock_Records)
+  (function initStockAutocomplete() {
+    const inp = $('stkItemName');
+    const list = $('stkSuggestions');
+    if (!inp || !list) return;
+
+    function showMatches() {
+      const raw = inp.value.trim().toLowerCase();
+      list.innerHTML = '';
+      if (!raw) { list.classList.add('hidden'); refreshNewItemNotice(); return; }
+      const terms = raw.split(/[\s\-]+/).filter(Boolean);
+      const seen = new Set();
+      const matches = [];
+
+      const pushCandidate = (it, rec) => {
+        const nm = (it && it.name) || (rec && rec.name) || '';
+        if (!nm) return;
+        const key = nm.toLowerCase();
+        if (seen.has(key)) return;
+        const br = (it && it.brand) || (rec && rec.brand) || '';
+        const hay = (nm + ' ' + br).toLowerCase();
+        if (terms.every(t => hay.includes(t))) {
+          seen.add(key);
+          matches.push({ name: nm, brand: br, inv: it, rec: rec });
+        }
+      };
+
+      items.forEach(it => pushCandidate(it, findStockRecordByNameOrId(it.id, it.name)));
+      stockRecords.forEach(r => pushCandidate(findInventoryMatch(r.name), r));
+
+      if (!matches.length) {
+        list.classList.add('hidden');
+        refreshNewItemNotice();
+        return;
+      }
+
+      matches.slice(0, 18).forEach(m => {
+        const div = document.createElement('div');
+        div.className = 'autocomplete-item';
+        const sh = m.rec ? (Number(m.rec.inShop) || 0) : 0;
+        const gd = m.rec ? (Number(m.rec.inGodown) || 0) : 0;
+        div.innerHTML = `<span>${escapeHtml(m.name)}${m.brand ? ` <small style="color:#0055ff;font-weight:700">(${escapeHtml(m.brand)})</small>` : ''}</span>` +
+          `<span class="ac-sub">Shop: ${sh} | Godown: ${gd}</span>`;
+        div.addEventListener('mousedown', e => {
+          e.preventDefault();
+          loadStockFormRecord(m.rec, m.inv);
+          list.classList.add('hidden');
+          setStkStatus(`Selected "${m.name}". Shop/Godown qty update ya transfer karein.`, true);
+        });
+        list.append(div);
+      });
+      list.classList.remove('hidden');
+      refreshNewItemNotice();
+    }
+
+    inp.addEventListener('input', () => {
+      selectedStockId = '';
+      showMatches();
+    });
+    inp.addEventListener('blur', () => setTimeout(() => list.classList.add('hidden'), 180));
+  })();
+
+  bindVoiceSearch($('stkVoiceBtn'), $('stkItemName'), () => {
+    $('stkItemName').dispatchEvent(new Event('input'));
+  });
+
+  $('stkInShop').addEventListener('input', updateStockLiveTotal);
+  $('stkInGodown').addEventListener('input', updateStockLiveTotal);
+  $('stockSyncBtn').onclick = () => { loadStockRecords(); setStkStatus('Refreshing stock from sheet...', true); };
+  $('stockClearFormBtn').onclick = () => {
+    selectedStockId = '';
+    $('stkItemName').value = '';
+    $('stkBrand').value = '';
+    $('stkInShop').value = 0;
+    $('stkInGodown').value = 0;
+    if ($('stkMinLevel')) $('stkMinLevel').value = 5;
+    $('stkBuy').value = '';
+    $('stkSell').value = '';
+    $('stkTransferQty').value = '';
+    updateStockLiveTotal();
+    refreshNewItemNotice();
+    setStkStatus('', true);
+  };
+
+  $('saveStockBtn').onclick = async () => {
+    const nm = $('stkItemName').value.trim();
+    const br = $('stkBrand').value.trim();
+    const inShop = Math.max(0, Number($('stkInShop').value) || 0);
+    const inGodown = Math.max(0, Number($('stkInGodown').value) || 0);
+    const rawMinVal = $('stkMinLevel') ? $('stkMinLevel').value.trim() : '';
+    const minLevel = rawMinVal === '' ? 5 : Math.max(0, Math.floor(Number(rawMinVal) || 0));
+    const buy = Math.max(0, Number($('stkBuy').value) || 0);
+    const sell = Math.max(0, Number($('stkSell').value) || 0);
+    if (!nm) { setStkStatus('Please enter an Item Name.', false); return; }
+
+    $('saveStockBtn').disabled = true;
+    try {
+      const res = await postInventoryAction({
+        action: 'saveStock',
+        stock: { id: selectedStockId, name: nm, brand: br, inShop, inGodown, minLevel, buy, sell }
+      });
+      if (res && res.status === 'ok' && res.record) {
+        const idx = stockRecords.findIndex(r => String(r.id) === String(res.record.id) || String(r.name).toLowerCase() === nm.toLowerCase());
+        if (idx > -1) stockRecords[idx] = res.record;
+        else stockRecords.unshift(res.record);
+        selectedStockId = res.record.id;
+        localStorage.setItem('talha_stock_cache', JSON.stringify(stockRecords));
+        if (res.invAdded) {
+          const margin = buy > 0 && sell > 0 ? +(((sell - buy) / buy) * 100).toFixed(1) : 0;
+          items.push({ id: res.record.id, name: nm, brand: br, buy, margin, sell });
+          localStorage.setItem('talha_inv_cache', JSON.stringify(items));
+          render();
+          setStkStatus(`✓ Stock saved! "${nm}" automatically Inventory list mein bhi add ho gaya.`, true);
+        } else {
+          setStkStatus(`✓ Stock saved! Shop: ${inShop} | Godown: ${inGodown} | Total: ${inShop + inGodown}`, true);
+        }
+        renderStockKPIs();
+        renderStockTable();
+        refreshNewItemNotice();
+      } else {
+        setStkStatus((res && res.message) || 'Could not save stock.', false);
+      }
+    } catch (e) {
+      setStkStatus('Network error while saving stock.', false);
+    } finally {
+      $('saveStockBtn').disabled = false;
+    }
+  };
+
+  async function performStockTransfer(direction) {
+    const nm = $('stkItemName').value.trim();
+    const qty = Math.max(0, Number($('stkTransferQty').value) || 0);
+    if (!nm) { setStkStatus('Pehle dropdown se item select karein.', false); return; }
+    if (qty <= 0) { setStkStatus('Transfer Qty enter karein (e.g. 5).', false); return; }
+    const btn = direction === 'toGodown' ? $('btnSendToGodown') : $('btnSendToShop');
+    btn.disabled = true;
+    try {
+      const res = await postInventoryAction({
+        action: 'transferStock',
+        id: selectedStockId,
+        name: nm,
+        direction,
+        qty
+      });
+      if (res && res.status === 'ok' && res.record) {
+        const idx = stockRecords.findIndex(r => String(r.id) === String(res.record.id) || String(r.name).toLowerCase() === nm.toLowerCase());
+        if (idx > -1) stockRecords[idx] = res.record;
+        else stockRecords.unshift(res.record);
+        localStorage.setItem('talha_stock_cache', JSON.stringify(stockRecords));
+        loadStockFormRecord(res.record, findInventoryMatch(res.record.name));
+        renderStockKPIs();
+        renderStockTable();
+        const dirLabel = direction === 'toGodown' ? 'Godown bhej diya' : 'Shop mein laa diya';
+        setStkStatus(`✓ ${qty} qty ${dirLabel}! Shop: ${res.record.inShop} | Godown: ${res.record.inGodown} | Total: ${res.record.total}`, true);
+      } else {
+        setStkStatus((res && res.message) || 'Transfer failed.', false);
+      }
+    } catch (e) {
+      setStkStatus('Network error during stock transfer.', false);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  $('btnSendToGodown').onclick = () => performStockTransfer('toGodown');
+  $('btnSendToShop').onclick = () => performStockTransfer('toShop');
+  if ($('kpiWantingCard')) {
+    $('kpiWantingCard').onclick = () => {
+      const el = $('stkWantingPanel');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+  }
+  if ($('copyWantingBtn')) {
+    $('copyWantingBtn').onclick = () => {
+      const shortItems = stockRecords.filter(isStockWanting).sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+      if (!shortItems.length) { setStkStatus('Koi item short nahi hai.', true); return; }
+      const lines = ['*WANTING LIST (Short Stock)*'];
+      shortItems.forEach((r, idx) => {
+        const tot = (Number(r.inShop) || 0) + (Number(r.inGodown) || 0);
+        const minL = getStockMinLevel(r);
+        lines.push(`${idx + 1}. ${r.name}${r.brand ? ' (' + r.brand + ')' : ''} — Stock: ${tot} | Min: ${minL}`);
+      });
+      const txt = lines.join('\n');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(() => setStkStatus(`✓ Wanting List (${shortItems.length} items) copy ho gayi — WhatsApp par paste karein!`, true)).catch(() => prompt('Copy Wanting List:', txt));
+      } else {
+        prompt('Copy Wanting List:', txt);
+      }
+    };
+  }
+  if ($('stkTableSearch')) $('stkTableSearch').addEventListener('input', renderStockTable);
+  document.querySelectorAll('.stock-pill[data-stk-filter]').forEach(p => {
+    p.onclick = () => {
+      document.querySelectorAll('.stock-pill[data-stk-filter]').forEach(x => x.classList.remove('active'));
+      p.classList.add('active');
+      activeStockFilter = p.getAttribute('data-stk-filter');
+      renderStockTable();
+    };
+  });
+  renderStockKPIs();
+  renderStockTable();
 })();
 </script>
 
