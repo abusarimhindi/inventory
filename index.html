@@ -302,7 +302,16 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
   .item-controls button{width:100%;padding:8px 4px;font-size:12px}
 }
 /* Stock Record & Transfer Tab Styles */
-.stock-kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+.stock-kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:10px}
+.stock-val-strip{background:linear-gradient(135deg,#0f172a 0%,#1e293b 100%);color:white;border-radius:12px;padding:12px 14px;margin-bottom:12px;box-shadow:0 4px 12px rgba(15,23,42,0.18)}
+.stock-val-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;font-size:12px;font-weight:700;color:#cbd5e1;text-transform:uppercase;letter-spacing:0.4px}
+.stock-val-grid{display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:8px}
+.stock-val-box{background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.14);border-radius:9px;padding:8px 10px}
+.stock-val-box.grand{background:rgba(16,185,129,0.18);border-color:rgba(52,211,153,0.45)}
+.stock-val-lbl{font-size:11px;color:#cbd5e1;font-weight:600}
+.stock-val-amt{font-size:19px;font-weight:900;color:#f8fafc;margin-top:2px;line-height:1.15}
+.stock-val-box.grand .stock-val-amt{color:#6ee7b7}
+.stock-val-note{font-size:11px;color:#fde68a;margin-top:7px;line-height:1.35}
 .stock-kpi-card{background:linear-gradient(135deg,#0f294a 0%,#1e3a8a 100%);color:white;border-radius:12px;padding:12px 14px;box-shadow:0 4px 12px rgba(15,41,74,0.18)}
 .stock-kpi-card.godown{background:linear-gradient(135deg,#78350f 0%,#b45309 100%)}
 .stock-kpi-card.total{background:linear-gradient(135deg,#065f46 0%,#059669 100%)}
@@ -340,6 +349,9 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
   .stock-kpi-lbl{font-size:10.5px}
   .stock-qty-grid{grid-template-columns:1fr 1fr;gap:8px}
   .stock-qty-grid > div:last-child{grid-column:auto}
+  .stock-val-grid{grid-template-columns:1fr 1fr}
+  .stock-val-box.grand{grid-column:1 / -1}
+  .stock-val-amt{font-size:17px}
 }
 </style>
 </head>
@@ -630,6 +642,27 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
           <div class="stock-kpi-val" id="kpiWantingCount">0</div>
           <div class="stock-kpi-sub">items to order</div>
         </div>
+      </div>
+
+      <div class="stock-val-strip">
+        <div class="stock-val-head">
+          <span>💰 Stock Value (Purchase / Cost Price)</span>
+        </div>
+        <div class="stock-val-grid">
+          <div class="stock-val-box">
+            <div class="stock-val-lbl">Shop Stock Value</div>
+            <div class="stock-val-amt" id="kpiShopVal">₹0</div>
+          </div>
+          <div class="stock-val-box">
+            <div class="stock-val-lbl">Godown Stock Value</div>
+            <div class="stock-val-amt" id="kpiGodownVal">₹0</div>
+          </div>
+          <div class="stock-val-box grand">
+            <div class="stock-val-lbl">Total Stock Value (Cost)</div>
+            <div class="stock-val-amt" id="kpiTotalVal">₹0</div>
+          </div>
+        </div>
+        <div class="stock-val-note hidden" id="kpiValMissingNote"></div>
       </div>
 
       <section class="panel">
@@ -2333,16 +2366,35 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
     return minL > 0 && tot <= minL;
   }
 
+  function getStockUnitCost(r) {
+    if (!r) return 0;
+    const idStr = String(r.id || '').trim();
+    const low = String(r.name || '').trim().toLowerCase();
+    let inv = null;
+    if (idStr) inv = items.find(x => String(x.id || '').trim() === idStr) || null;
+    if (!inv && low) inv = items.find(x => String(x.name || '').trim().toLowerCase() === low) || null;
+    return inv ? Math.max(0, Number(inv.buy) || 0) : 0;
+  }
+
+  function formatINR(num) {
+    return '₹' + Math.round(Number(num) || 0).toLocaleString('en-IN');
+  }
+
   function renderStockKPIs() {
     let shopUnits = 0, godownUnits = 0, shopCount = 0, godownCount = 0, wantCount = 0;
+    let shopVal = 0, godownVal = 0, missingCostCount = 0;
     stockRecords.forEach(r => {
       const sh = Math.max(0, Number(r.inShop) || 0);
       const gd = Math.max(0, Number(r.inGodown) || 0);
+      const unitCost = getStockUnitCost(r);
       shopUnits += sh;
       godownUnits += gd;
+      shopVal += sh * unitCost;
+      godownVal += gd * unitCost;
       if (sh > 0) shopCount++;
       if (gd > 0) godownCount++;
       if (isStockWanting(r)) wantCount++;
+      if ((sh + gd) > 0 && unitCost <= 0) missingCostCount++;
     });
     if ($('kpiShopQty')) $('kpiShopQty').textContent = shopUnits.toLocaleString('en-IN');
     if ($('kpiShopItems')) $('kpiShopItems').textContent = shopCount;
@@ -2351,6 +2403,19 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
     if ($('kpiTotalQty')) $('kpiTotalQty').textContent = (shopUnits + godownUnits).toLocaleString('en-IN');
     if ($('kpiTotalItems')) $('kpiTotalItems').textContent = stockRecords.length;
     if ($('kpiWantingCount')) $('kpiWantingCount').textContent = wantCount;
+    if ($('kpiShopVal')) $('kpiShopVal').textContent = formatINR(shopVal);
+    if ($('kpiGodownVal')) $('kpiGodownVal').textContent = formatINR(godownVal);
+    if ($('kpiTotalVal')) $('kpiTotalVal').textContent = formatINR(shopVal + godownVal);
+    const missNote = $('kpiValMissingNote');
+    if (missNote) {
+      if (missingCostCount > 0) {
+        missNote.classList.remove('hidden');
+        missNote.textContent = `⚠️ ${missingCostCount} item(s) ka Purchase Price (Buy ₹) Inventory mein missing/0 hai — unki value ₹0 maani gayi hai. Sahi total ke liye unka Buy rate add karein.`;
+      } else {
+        missNote.classList.add('hidden');
+        missNote.textContent = '';
+      }
+    }
     if ($('stockBadgeCount')) $('stockBadgeCount').textContent = wantCount > 0 ? `${wantCount}!` : stockRecords.length;
     if ($('stockBadgeCount')) $('stockBadgeCount').style.background = wantCount > 0 ? '#dc2626' : '#b45309';
     renderWantingList();
@@ -2437,13 +2502,18 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
       const sh = Math.max(0, Number(r.inShop) || 0);
       const gd = Math.max(0, Number(r.inGodown) || 0);
       const tot = sh + gd;
+      const unitCost = getStockUnitCost(r);
+      const rowCostVal = tot * unitCost;
       const minL = getStockMinLevel(r);
       const want = isStockWanting(r);
       const tr = document.createElement('tr');
       if (want) tr.className = 'wanting-row';
       const minTxt = minL === 0 ? 'No Alert' : `Min: ${minL}`;
+      const costLine = unitCost > 0
+        ? `<div style="font-size:10.5px;color:#0f766e;font-weight:700;margin-top:2px">Buy: ${formatINR(unitCost)} &bull; Val: ${formatINR(rowCostVal)}</div>`
+        : `<div style="font-size:10.5px;color:#b45309;font-weight:600;margin-top:2px">Buy rate missing</div>`;
       tr.innerHTML = `
-        <td><strong${want ? ' style="color:#991b1b"' : ''}>${escapeHtml(r.name)}</strong>${want ? ' <span class="stk-badge-want" style="font-size:10px;padding:1px 5px">SHORT</span>' : ''}${r.brand ? `<div style="font-size:11px;color:${want ? '#b91c1c' : '#0055ff'};font-weight:700">${escapeHtml(r.brand)}</div>` : ''}</td>
+        <td><strong${want ? ' style="color:#991b1b"' : ''}>${escapeHtml(r.name)}</strong>${want ? ' <span class="stk-badge-want" style="font-size:10px;padding:1px 5px">SHORT</span>' : ''}${r.brand ? `<div style="font-size:11px;color:${want ? '#b91c1c' : '#0055ff'};font-weight:700">${escapeHtml(r.brand)}</div>` : ''}${costLine}</td>
         <td style="text-align:center"><span class="stk-badge-shop">${sh}</span></td>
         <td style="text-align:center"><span class="stk-badge-godown">${gd}</span></td>
         <td style="text-align:center"><span class="${want ? 'stk-badge-want' : 'stk-badge-total'}">${tot}</span><div style="font-size:10px;color:#64748b;margin-top:2px">${minTxt}</div></td>
