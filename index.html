@@ -341,6 +341,17 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
 .stk-badge-shop{background:#dbeafe;color:#1e40af;padding:2px 8px;border-radius:6px;font-weight:800;font-size:12.5px}
 .stk-badge-godown{background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:6px;font-weight:800;font-size:12.5px}
 .stk-badge-total{background:#dcfce7;color:#166534;padding:2px 8px;border-radius:6px;font-weight:800;font-size:12.5px}
+.inv-stock-line{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}
+.inv-stk-chip{font-size:11px;font-weight:700;padding:2px 7px;border-radius:5px;display:inline-flex;align-items:center;gap:3px}
+.inv-stk-chip.shop{background:#dbeafe;color:#1e40af}
+.inv-stk-chip.godown{background:#fef3c7;color:#92400e}
+.inv-stk-chip.tot{background:#dcfce7;color:#166534}
+.inv-stk-chip.short{background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5}
+.wa-paste-panel{background:linear-gradient(135deg,#f0fdf4 0%,#ecfdf5 100%);border:1.5px solid #86efac}
+.wa-paste-box{width:100%;min-height:92px;padding:10px 12px;border:1px solid #86efac;border-radius:8px;font-family:inherit;font-size:13.5px;line-height:1.45;resize:vertical;background:#fff;color:#0f172a}
+.wa-paste-box:focus{outline:none;border-color:#16a34a;box-shadow:0 0 0 3px rgba(22,163,74,0.14)}
+.btn-pdf{background:#7c3aed !important;color:#fff !important}
+.btn-jpg{background:#0284c7 !important;color:#fff !important}
 .new-item-notice{background:#fef9c3;border:1px solid #fde047;color:#854d0e;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;margin-top:8px}
 @media(max-width:600px){
   .stock-kpi-grid{grid-template-columns:1fr 1fr;gap:6px}
@@ -527,6 +538,19 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
 
     <!-- 3. BILLING -->
     <div id="sec-billing" class="app-sec hidden">
+      <section class="panel wa-paste-panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px">
+          <strong style="font-size:15.5px;color:#166534">📋 Paste WhatsApp List → Estimate</strong>
+          <span style="font-size:11.5px;color:#15803d;font-weight:700">Auto-fill items, Qty &amp; Rates</span>
+        </div>
+        <textarea id="waPasteBox" class="wa-paste-box" placeholder="WhatsApp message yahan paste karein...&#10;Example:&#10;1) Havells 9W LED Bulb — Qty: 50&#10;2) Anchor 6A Switch — Qty: 20"></textarea>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center">
+          <button type="button" class="success btn-sm" id="waConvertBtn">⚡ Convert to Estimate</button>
+          <button type="button" class="secondary btn-sm" id="waClearBtn">Clear</button>
+          <span id="waParseStatus" style="font-size:12.5px;font-weight:700"></span>
+        </div>
+      </section>
+
       <section class="panel">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
           <strong style="font-size:17px">1. Select Product from Inventory</strong>
@@ -599,8 +623,10 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
         <div class="actions" style="margin-top:16px;justify-content:space-between">
           <button type="button" class="danger" id="clearBillBtn">Clear / New Bill</button>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button type="button" class="success" id="saveBillBtn" style="padding:12px 18px;font-size:14px">Save Bill</button>
-            <button type="button" id="printOnlyBtn" style="padding:12px 18px;font-size:14px;background:#1e293b">Print (80mm)</button>
+            <button type="button" class="success" id="saveBillBtn" style="padding:11px 16px;font-size:14px">Save Bill</button>
+            <button type="button" id="printOnlyBtn" style="padding:11px 16px;font-size:14px;background:#1e293b">Print (80mm)</button>
+            <button type="button" class="btn-pdf" id="exportEstimatePdfBtn" style="padding:11px 16px;font-size:14px">📄 Estimate PDF</button>
+            <button type="button" class="btn-jpg" id="exportEstimateJpgBtn" style="padding:11px 16px;font-size:14px">🖼️ Save JPG</button>
           </div>
         </div>
         <div id="billActionStatus" style="font-size:13px;font-weight:700;margin-top:10px;text-align:right"></div>
@@ -1560,6 +1586,10 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
 
       if (editingItemId === x.id) {
         const currentMargin = x.buy > 0 ? +(((x.sell - x.buy) / x.buy) * 100).toFixed(1) : (x.margin || 0);
+        const curStk = findStockRecordByNameOrId(x.id, x.name);
+        const curShop = curStk ? Math.max(0, Number(curStk.inShop) || 0) : 0;
+        const curGodown = curStk ? Math.max(0, Number(curStk.inGodown) || 0) : 0;
+        const curMin = curStk ? getStockMinLevel(curStk) : 5;
         itemWrapper.innerHTML = `
           <div style="display:flex;flex-direction:column;gap:8px;padding:4px 0">
             <div style="font-weight:700;font-size:15px;color:#1e293b">Editing Item <span style="font-size:11.5px;color:#d97706;font-weight:600">(Auto-sync paused until you Save or Cancel)</span></div>
@@ -1572,6 +1602,11 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
               <div><label style="margin:4px 0 2px;font-size:12px">Profit Margin (%)</label><input type="number" inputmode="decimal" step="0.1" class="edit-margin" value="${currentMargin}"></div>
               <div><label style="margin:4px 0 2px;font-size:12px">Sell Price (₹)</label><input type="number" inputmode="decimal" step="0.01" class="edit-sell" value="${x.sell}"></div>
             </div>
+            <div class="pricegrid" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px">
+              <div><label style="margin:0 0 2px;font-size:11.5px;color:#1e40af">🏪 In Shop</label><input type="number" inputmode="numeric" min="0" step="1" class="edit-stk-shop" value="${curShop}"></div>
+              <div><label style="margin:0 0 2px;font-size:11.5px;color:#92400e">🏬 In Godown</label><input type="number" inputmode="numeric" min="0" step="1" class="edit-stk-godown" value="${curGodown}"></div>
+              <div><label style="margin:0 0 2px;font-size:11.5px;color:#991b1b">⚠️ Min Alert</label><input type="number" inputmode="numeric" min="0" step="1" class="edit-stk-min" value="${curMin}" title="0 = No alert"></div>
+            </div>
             <div class="actions" style="margin-top:8px;justify-content:flex-end">
               <button type="button" class="secondary edit-cancel-btn">Cancel</button>
               <button type="button" class="success edit-save-btn">Update Item</button>
@@ -1582,6 +1617,9 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
         const buyInp = itemWrapper.querySelector('.edit-buy');
         const marginInp = itemWrapper.querySelector('.edit-margin');
         const sellInp = itemWrapper.querySelector('.edit-sell');
+        const stkShopInp = itemWrapper.querySelector('.edit-stk-shop');
+        const stkGodownInp = itemWrapper.querySelector('.edit-stk-godown');
+        const stkMinInp = itemWrapper.querySelector('.edit-stk-min');
 
         buyInp.addEventListener('input', () => {
           const b = parseFloat(buyInp.value) || 0;
@@ -1621,6 +1659,30 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
               if (idx > -1) items[idx] = updatedItem;
               if (lastKnownItemsMap) lastKnownItemsMap.set(updatedItem.id, updatedItem);
               localStorage.setItem('talha_inv_cache', JSON.stringify(items));
+
+              // Also save stock record if edited or already tracked
+              const newShop = Math.max(0, Math.floor(Number(stkShopInp.value) || 0));
+              const newGodown = Math.max(0, Math.floor(Number(stkGodownInp.value) || 0));
+              const rawMin = stkMinInp.value.trim();
+              const newMin = rawMin === '' ? 5 : Math.max(0, Math.floor(Number(rawMin) || 0));
+              const stockChanged = Boolean(curStk) || newShop !== curShop || newGodown !== curGodown || newMin !== curMin;
+              if (stockChanged) {
+                try {
+                  const sRes = await postInventoryAction({
+                    action: 'saveStock',
+                    stock: { id: x.id, name, brand, inShop: newShop, inGodown: newGodown, minLevel: newMin, buy, sell }
+                  });
+                  if (sRes && sRes.status === 'ok' && sRes.record) {
+                    const sIdx = stockRecords.findIndex(r => String(r.id) === String(sRes.record.id) || String(r.name).toLowerCase() === name.toLowerCase());
+                    if (sIdx > -1) stockRecords[sIdx] = sRes.record;
+                    else stockRecords.unshift(sRes.record);
+                    localStorage.setItem('talha_stock_cache', JSON.stringify(stockRecords));
+                    renderStockKPIs();
+                    renderStockTable();
+                  }
+                } catch (se) {}
+              }
+
               triggerLiveAlert(`${getActorLabel()} edited item ${name}${brand ? ' (' + brand + ')' : ''} from ₹${oldSell.toLocaleString('en-IN')} to ₹${sell.toLocaleString('en-IN')}.`, `LOCAL_EDIT_${x.id}_${Date.now()}`);
               editingItemId = null;
               render();
@@ -1655,6 +1717,23 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
         meta.textContent = x.brand;
         left.append(meta);
       }
+
+      const stkRec = findStockRecordByNameOrId(x.id, x.name);
+      const stkLine = document.createElement('div');
+      stkLine.className = 'inv-stock-line';
+      if (stkRec) {
+        const sh = Math.max(0, Number(stkRec.inShop) || 0);
+        const gd = Math.max(0, Number(stkRec.inGodown) || 0);
+        const tot = sh + gd;
+        const want = isStockWanting(stkRec);
+        stkLine.innerHTML =
+          `<span class="inv-stk-chip shop">Shop: ${sh}</span>` +
+          `<span class="inv-stk-chip godown">Godown: ${gd}</span>` +
+          `<span class="inv-stk-chip ${want ? 'short' : 'tot'}">Total: ${tot}${want ? ' (Short)' : ''}</span>`;
+      } else {
+        stkLine.innerHTML = `<span class="inv-stk-chip" style="background:#f1f5f9;color:#64748b">Stock: Not set (tap Edit)</span>`;
+      }
+      left.append(stkLine);
 
       const right = document.createElement('div');
       right.className = 'prices';
@@ -2552,6 +2631,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
         localStorage.setItem('talha_stock_cache', JSON.stringify(stockRecords));
         renderStockKPIs();
         renderStockTable();
+        render();
       }
     } catch (e) {}
   }
@@ -2764,6 +2844,408 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
   });
   renderStockKPIs();
   renderStockTable();
+
+  // ==========================================
+  // WHATSAPP LIST PASTE → ESTIMATE → PDF / JPG
+  // ==========================================
+  function normalizeMatchText(s) {
+    return String(s || '')
+      .toLowerCase()
+      .replace(/[()[\]{},.;:"'—–\-_\/]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function findBestInventoryMatchForLine(rawName) {
+    const clean = normalizeMatchText(rawName);
+    if (!clean) return null;
+    // 1. Exact name match
+    let hit = items.find(it => normalizeMatchText(it.name) === clean);
+    if (hit) return hit;
+    // 2. Exact "name brand" match
+    hit = items.find(it => normalizeMatchText((it.name || '') + ' ' + (it.brand || '')) === clean);
+    if (hit) return hit;
+    // 3. Name contains / contained or best word-overlap
+    const tokens = clean.split(' ').filter(w => w.length >= 2);
+    if (!tokens.length) return null;
+    let best = null, bestScore = 0;
+    items.forEach(it => {
+      const hay = normalizeMatchText((it.name || '') + ' ' + (it.brand || ''));
+      if (!hay) return;
+      let score = 0;
+      tokens.forEach(t => { if (hay.includes(t)) score += t.length >= 4 ? 2 : 1; });
+      const ratio = score / Math.max(1, tokens.reduce((s, t) => s + (t.length >= 4 ? 2 : 1), 0));
+      if (hay.includes(clean)) score += 5;
+      if (ratio >= 0.6 && score > bestScore) {
+        bestScore = score;
+        best = it;
+      }
+    });
+    return best;
+  }
+
+  function parseWhatsAppEnquiry(rawText) {
+    const lines = String(rawText || '').split(/\r?\n/);
+    const out = [];
+    for (let raw of lines) {
+      let line = raw.trim();
+      if (!line) continue;
+      const low = line.toLowerCase();
+      if (/^(hello|hi|hey|assalam|dear|please quote|sent via|thank|regards|talha industrial|estimate|quotation)/i.test(low)) continue;
+      if (low.includes('talhasolutions.com') || low.includes('please quote best rates')) continue;
+      // Strip leading numbering like "1)" "1." "•" "-" "*"
+      line = line.replace(/^(\d+[\).\-\s]+|[•*\-–—]+\s*)/, '').trim();
+      if (!line || line.length < 2) continue;
+
+      let qty = 1;
+      let namePart = line;
+      // Pattern 1: "— Qty: 50" or "- qty 50" or "qty: 50 pcs"
+      let m = line.match(/[\s\-–—:,]*(?:qty|quantity|qnty|nos?|pcs?|pieces?)\s*[:=\-]?\s*(\d+)\s*(?:pcs?|nos?|pieces?|units?|boxes?|rolls?|mtrs?|m)?$/i);
+      if (m) {
+        qty = Math.max(1, parseInt(m[1], 10) || 1);
+        namePart = line.slice(0, m.index).trim();
+      } else {
+        // Pattern 2: "x 50" or "× 50" or "* 50"
+        m = line.match(/[\s\-–—]*(?:x|×|\*)\s*(\d+)\s*(?:pcs?|nos?|pieces?|units?|boxes?|rolls?|mtrs?|m)?$/i);
+        if (m) {
+          qty = Math.max(1, parseInt(m[1], 10) || 1);
+          namePart = line.slice(0, m.index).trim();
+        } else {
+          // Pattern 3: "- 50 pcs" or "— 50"
+          m = line.match(/[\s]*[-–—:]\s*(\d+)\s*(?:pcs?|nos?|pieces?|units?|boxes?|rolls?|mtrs?|m)?$/i);
+          if (m) {
+            qty = Math.max(1, parseInt(m[1], 10) || 1);
+            namePart = line.slice(0, m.index).trim();
+          }
+        }
+      }
+      namePart = namePart.replace(/[\-–—:,]+$/, '').trim();
+      if (!namePart) continue;
+      out.push({ rawName: namePart, qty });
+    }
+    return out;
+  }
+
+  if ($('waClearBtn')) {
+    $('waClearBtn').onclick = () => {
+      if ($('waPasteBox')) $('waPasteBox').value = '';
+      if ($('waParseStatus')) $('waParseStatus').textContent = '';
+    };
+  }
+
+  if ($('waConvertBtn')) {
+    $('waConvertBtn').onclick = () => {
+      const raw = ($('waPasteBox') && $('waPasteBox').value || '').trim();
+      if (!raw) {
+        $('waParseStatus').style.color = '#dc2626';
+        $('waParseStatus').textContent = 'Pehle WhatsApp message paste karein!';
+        return;
+      }
+      const parsed = parseWhatsAppEnquiry(raw);
+      if (!parsed.length) {
+        $('waParseStatus').style.color = '#dc2626';
+        $('waParseStatus').textContent = 'Koi valid item line nahi mili.';
+        return;
+      }
+      let matched = 0, unmatched = 0;
+      parsed.forEach(p => {
+        const inv = findBestInventoryMatchForLine(p.rawName);
+        if (inv) {
+          matched++;
+          const label = inv.brand ? `${inv.name} (${inv.brand})` : inv.name;
+          addItemToBill(label, Number(inv.sell) || 0, Number(inv.buy) || 0, p.qty);
+        } else {
+          unmatched++;
+          addItemToBill(p.rawName, 0, 0, p.qty);
+        }
+      });
+      $('waParseStatus').style.color = unmatched > 0 ? '#b45309' : '#166534';
+      $('waParseStatus').textContent = `✓ ${parsed.length} items added (${matched} rate auto-filled${unmatched ? `, ${unmatched} ka rate neeche type karein` : ''}).`;
+      const tbl = $('billTableBody');
+      if (tbl && tbl.scrollIntoView) tbl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    };
+  }
+
+  function getCurrentEstimateData() {
+    const cust = $('billCustName').value.trim() || 'Valued Customer';
+    const dt = formatPrintDate($('billDate').value);
+    const estNo = editingBillNo || currentBillNo || '001';
+    const subTotal = billItems.reduce((s, b) => s + ((Number(b.rate) || 0) * (Number(b.qty) || 1)), 0);
+    const adjObj = computeAdjustment(subTotal, $('billAdjustment').value);
+    const grandTotal = Math.max(0, subTotal + adjObj.amount);
+    return { cust, dt, estNo, items: billItems.slice(), subTotal, adjObj, grandTotal };
+  }
+
+  if ($('exportEstimatePdfBtn')) {
+    $('exportEstimatePdfBtn').onclick = () => {
+      if (!billItems.length) { alert('Pehle Estimate mein kam se kam 1 item add karein.'); return; }
+      const d = getCurrentEstimateData();
+      const rows = d.items.map((b, i) => {
+        const qty = Number(b.qty) || 1;
+        const rate = Number(b.rate) || 0;
+        const tot = qty * rate;
+        return `<tr>
+          <td style="text-align:center">${i + 1}</td>
+          <td>${escapeHtml(b.name)}</td>
+          <td style="text-align:center">${qty}</td>
+          <td style="text-align:right">₹${rate.toFixed(2)}</td>
+          <td style="text-align:right;font-weight:700">₹${tot.toFixed(2)}</td>
+        </tr>`;
+      }).join('');
+      const adjRow = d.adjObj.amount !== 0
+        ? `<tr><td colspan="4" style="text-align:right">Adjustment (${escapeHtml(d.adjObj.raw)})</td><td style="text-align:right">${d.adjObj.amount > 0 ? '+' : ''}₹${d.adjObj.amount.toFixed(2)}</td></tr>`
+        : '';
+      const html = `<!doctype html><html><head><meta charset="utf-8"><title>Estimate ${escapeHtml(d.estNo)} - Talha Industrial</title>
+        <style>
+          body{font-family:Arial,Helvetica,sans-serif;color:#0f172a;margin:0;padding:24px;background:#fff}
+          .sheet{max-width:780px;margin:0 auto;border:1.5px solid #0f294a;border-radius:10px;overflow:hidden}
+          .hdr{background:#0f294a;color:#fff;padding:18px 22px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+          .hdr h1{margin:0;font-size:22px;color:#facc15}
+          .hdr p{margin:3px 0 0;font-size:12px;color:#e2e8f0;line-height:1.45}
+          .badge{background:#facc15;color:#0f294a;font-weight:800;font-size:13px;padding:6px 12px;border-radius:6px;white-space:nowrap}
+          .meta{display:flex;justify-content:space-between;padding:14px 22px;background:#f8fafc;border-bottom:1px solid #cbd5e1;font-size:13.5px}
+          table{width:100%;border-collapse:collapse;font-size:13.5px}
+          th,td{border:1px solid #cbd5e1;padding:9px 10px}
+          th{background:#e2e8f0;color:#0f294a;font-size:12.5px;text-transform:uppercase}
+          .grand td{background:#0f294a;color:#fff;font-size:16px;font-weight:800}
+          .ftr{padding:12px 22px;font-size:11.5px;color:#475569;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px}
+          @media print{body{padding:0}.sheet{border-radius:0;border:none}}
+        </style></head><body>
+        <div class="sheet">
+          <div class="hdr">
+            <div>
+              <h1>TALHA INDUSTRIAL &amp; CORPORATE SOLUTIONS</h1>
+              <p>Kilkhana More, Matiabruj, Kolkata &bull; Ph: +91 79801 67138<br>Electrical, CCTV &amp; IT Supplies &bull; https://talhasolutions.com</p>
+            </div>
+            <div class="badge">QUOTATION / ESTIMATE</div>
+          </div>
+          <div class="meta">
+            <div><strong>Customer:</strong> ${escapeHtml(d.cust)}</div>
+            <div style="text-align:right"><strong>Estimate No:</strong> ${escapeHtml(d.estNo)}<br><strong>Date:</strong> ${escapeHtml(d.dt)}</div>
+          </div>
+          <div style="padding:16px 22px">
+            <table>
+              <thead><tr><th style="width:42px">#</th><th style="text-align:left">Product Description</th><th style="width:70px">Qty</th><th style="width:110px;text-align:right">Rate (₹)</th><th style="width:125px;text-align:right">Amount (₹)</th></tr></thead>
+              <tbody>
+                ${rows}
+                <tr><td colspan="4" style="text-align:right;font-weight:700">Sub Total</td><td style="text-align:right;font-weight:700">₹${d.subTotal.toFixed(2)}</td></tr>
+                ${adjRow}
+                <tr class="grand"><td colspan="4" style="text-align:right">ESTIMATED TOTAL</td><td style="text-align:right;color:#facc15">₹${d.grandTotal.toFixed(2)}</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="ftr">
+            <span>* Prices valid for 7 days. This is an estimate / quotation, not a tax invoice.</span>
+            <span><strong>Thank you for your business!</strong></span>
+          </div>
+        </div>
+        <script>window.onload=function(){setTimeout(function(){window.print();},250);};<\/script>
+        </body></html>`;
+      const win = window.open('', '_blank', 'width=860,height=720');
+      if (!win) { alert('Popup blocked! Browser mein popup allow karein ya Save JPG button use karein.'); return; }
+      win.document.open();
+      win.document.write(html);
+      win.document.close();
+    };
+  }
+
+  function wrapCanvasText(ctx, text, maxWidth) {
+    const words = String(text || '').split(/\s+/);
+    const lines = [];
+    let cur = '';
+    for (const w of words) {
+      const test = cur ? cur + ' ' + w : w;
+      if (ctx.measureText(test).width > maxWidth && cur) {
+        lines.push(cur);
+        cur = w;
+      } else {
+        cur = test;
+      }
+    }
+    if (cur) lines.push(cur);
+    return lines.length ? lines : [''];
+  }
+
+  if ($('exportEstimateJpgBtn')) {
+    $('exportEstimateJpgBtn').onclick = () => {
+      if (!billItems.length) { alert('Pehle Estimate mein kam se kam 1 item add karein.'); return; }
+      const d = getCurrentEstimateData();
+      const W = 1200;
+      const pad = 48;
+      const tableW = W - pad * 2;
+      const tempCanvas = document.createElement('canvas');
+      const tCtx = tempCanvas.getContext('2d');
+      tCtx.font = 'bold 22px Arial, sans-serif';
+
+      // Pre-measure wrapped rows
+      const rowMeta = d.items.map(b => {
+        const lines = wrapCanvasText(tCtx, b.name, 560);
+        const h = Math.max(54, lines.length * 28 + 22);
+        return { item: b, lines, h };
+      });
+      const rowsTotalH = rowMeta.reduce((s, r) => s + r.h, 0);
+      const headerH = 158;
+      const metaH = 88;
+      const thH = 48;
+      const summaryH = d.adjObj.amount !== 0 ? 190 : 148;
+      const footerH = 74;
+      const H = headerH + metaH + 28 + thH + rowsTotalH + summaryH + footerH + 28;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+
+      // White background
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, W, H);
+
+      // Navy Header
+      ctx.fillStyle = '#0f294a';
+      ctx.fillRect(0, 0, W, headerH);
+      ctx.fillStyle = '#facc15';
+      ctx.font = 'bold 34px Arial, sans-serif';
+      ctx.fillText('TALHA INDUSTRIAL & CORPORATE SOLUTIONS', pad, 62);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '20px Arial, sans-serif';
+      ctx.fillText('Kilkhana More, Matiabruj, Kolkata  |  Ph: +91 79801 67138', pad, 98);
+      ctx.fillText('Electrical, CCTV & IT Supplies  |  https://talhasolutions.com', pad, 128);
+
+      // Badge
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(W - pad - 245, 42, 245, 48);
+      ctx.fillStyle = '#0f294a';
+      ctx.font = 'bold 20px Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('QUOTATION / ESTIMATE', W - pad - 122.5, 73);
+      ctx.textAlign = 'left';
+
+      // Meta bar
+      let y = headerH;
+      ctx.fillStyle = '#f1f5f9';
+      ctx.fillRect(0, y, W, metaH);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(0, y + metaH); ctx.lineTo(W, y + metaH); ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 22px Arial, sans-serif';
+      ctx.fillText('Customer: ' + d.cust, pad, y + 52);
+      ctx.textAlign = 'right';
+      ctx.font = 'bold 20px Arial, sans-serif';
+      ctx.fillText('Estimate No: ' + d.estNo, W - pad, y + 36);
+      ctx.font = '19px Arial, sans-serif';
+      ctx.fillStyle = '#334155';
+      ctx.fillText('Date: ' + d.dt, W - pad, y + 66);
+      ctx.textAlign = 'left';
+
+      // Table Header
+      y += metaH + 28;
+      const colX = { idx: pad, name: pad + 56, qty: pad + 640, rate: pad + 885, amt: W - pad };
+      ctx.fillStyle = '#1e3a8a';
+      ctx.fillRect(pad, y, tableW, thH);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 20px Arial, sans-serif';
+      ctx.fillText('#', colX.idx + 14, y + 31);
+      ctx.fillText('PRODUCT DESCRIPTION', colX.name, y + 31);
+      ctx.textAlign = 'center';
+      ctx.fillText('QTY', colX.qty + 50, y + 31);
+      ctx.textAlign = 'right';
+      ctx.fillText('RATE (₹)', colX.rate, y + 31);
+      ctx.fillText('AMOUNT (₹)', colX.amt - 12, y + 31);
+      ctx.textAlign = 'left';
+      y += thH;
+
+      // Table Rows
+      rowMeta.forEach((rm, i) => {
+        const b = rm.item;
+        const qty = Number(b.qty) || 1;
+        const rate = Number(b.rate) || 0;
+        const amt = qty * rate;
+        ctx.fillStyle = i % 2 === 0 ? '#ffffff' : '#f8fafc';
+        ctx.fillRect(pad, y, tableW, rm.h);
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(pad, y, tableW, rm.h);
+
+        ctx.fillStyle = '#334155';
+        ctx.font = 'bold 20px Arial, sans-serif';
+        ctx.fillText(String(i + 1), colX.idx + 14, y + 34);
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 22px Arial, sans-serif';
+        rm.lines.forEach((ln, li) => ctx.fillText(ln, colX.name, y + 33 + li * 28));
+
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 21px Arial, sans-serif';
+        ctx.fillText(String(qty), colX.qty + 50, y + 34);
+
+        ctx.textAlign = 'right';
+        ctx.font = '21px Arial, sans-serif';
+        ctx.fillText('₹' + rate.toFixed(2), colX.rate, y + 34);
+        ctx.font = 'bold 22px Arial, sans-serif';
+        ctx.fillText('₹' + amt.toFixed(2), colX.amt - 12, y + 34);
+        ctx.textAlign = 'left';
+        y += rm.h;
+      });
+
+      // Summary Box
+      y += 18;
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(W - pad - 420, y, 420, summaryH - 22);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(W - pad - 420, y, 420, summaryH - 22);
+
+      let sy = y + 36;
+      ctx.fillStyle = '#334155';
+      ctx.font = 'bold 21px Arial, sans-serif';
+      ctx.fillText('Sub Total:', W - pad - 398, sy);
+      ctx.textAlign = 'right';
+      ctx.fillText('₹' + d.subTotal.toFixed(2), W - pad - 18, sy);
+      ctx.textAlign = 'left';
+      if (d.adjObj.amount !== 0) {
+        sy += 36;
+        ctx.fillText('Adjustment:', W - pad - 398, sy);
+        ctx.textAlign = 'right';
+        ctx.fillText((d.adjObj.amount > 0 ? '+' : '') + '₹' + d.adjObj.amount.toFixed(2), W - pad - 18, sy);
+        ctx.textAlign = 'left';
+      }
+      sy += 24;
+      ctx.fillStyle = '#0f294a';
+      ctx.fillRect(W - pad - 420, sy, 420, 62);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 23px Arial, sans-serif';
+      ctx.fillText('ESTIMATED TOTAL', W - pad - 398, sy + 40);
+      ctx.fillStyle = '#facc15';
+      ctx.textAlign = 'right';
+      ctx.font = 'bold 26px Arial, sans-serif';
+      ctx.fillText('₹' + d.grandTotal.toFixed(2), W - pad - 18, sy + 41);
+      ctx.textAlign = 'left';
+
+      // Footer
+      const fy = H - footerH;
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(pad, fy); ctx.lineTo(W - pad, fy); ctx.stroke();
+      ctx.fillStyle = '#475569';
+      ctx.font = '18px Arial, sans-serif';
+      ctx.fillText('* Estimate / Quotation only (not a tax invoice). Prices subject to availability & valid for 7 days.', pad, fy + 40);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#0f294a';
+      ctx.font = 'bold 19px Arial, sans-serif';
+      ctx.fillText('Thank you for choosing Talha Industrial!', W - pad, fy + 40);
+
+      const safeCust = d.cust.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 24) || 'Customer';
+      const url = canvas.toDataURL('image/jpeg', 0.94);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Talha_Estimate_${d.estNo}_${safeCust}.jpg`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    };
+  }
 })();
 </script>
 
