@@ -547,6 +547,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center">
           <button type="button" class="success btn-sm" id="waConvertBtn">⚡ Convert to Estimate</button>
           <button type="button" class="secondary btn-sm" id="waClearBtn">Clear</button>
+          <label style="margin:0;font-size:12px;color:#166534;font-weight:700;display:inline-flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" id="waReplaceOldChk" checked> Replace old items</label>
           <span id="waParseStatus" style="font-size:12.5px;font-weight:700"></span>
         </div>
       </section>
@@ -637,11 +638,20 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
     <div id="sec-history" class="app-sec hidden">
       <section class="panel">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-          <strong style="font-size:17px">Billing History</strong>
-          <button type="button" class="secondary btn-sm" id="syncBillsBtn">Refresh Bills</button>
+          <strong style="font-size:17px">Billing &amp; Estimate History</strong>
+          <button type="button" class="secondary btn-sm" id="syncBillsBtn">Refresh History</button>
         </div>
-        <input id="savedBillSearch" class="search" type="search" placeholder="Enter Bill No. (e.g. 001) or Customer Name..." style="margin-top:10px;font-size:16px;padding:11px">
-        <div id="savedBillsResults" style="margin-top:12px"><div class="empty">No saved bills yet.</div></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+          <input id="savedBillSearch" class="search" type="search" placeholder="Search Bill / Estimate No. or Customer Name..." style="flex:1;min-width:210px;font-size:15px;padding:10px 12px">
+          <input id="savedBillDateFilter" type="date" style="width:165px;padding:9px 10px;font-size:14px" title="Filter by Date">
+          <button type="button" class="secondary btn-sm" id="clearHistDateBtn">All Dates</button>
+        </div>
+        <div class="stock-pill-row" style="margin-top:8px">
+          <button type="button" class="stock-pill active" data-hist-filter="all">All</button>
+          <button type="button" class="stock-pill" data-hist-filter="bill">Bills</button>
+          <button type="button" class="stock-pill" data-hist-filter="estimate">Estimates</button>
+        </div>
+        <div id="savedBillsResults" style="margin-top:12px"><div class="empty">No saved bills or estimates yet.</div></div>
       </section>
     </div>
 
@@ -835,12 +845,13 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
           <label style="margin:0"><input type="checkbox" id="uPermAdd" checked> Add</label>
           <label style="margin:0"><input type="checkbox" id="uPermEdit" checked> Edit</label>
           <label style="margin:0"><input type="checkbox" id="uPermDel"> Delete</label>
+          <label style="margin:0"><input type="checkbox" id="uPermBill" checked> Billing / Estimate</label>
           <button type="button" class="success" id="saveUserBtn">Save User</button>
         </div>
         <div class="bill-table-wrap">
           <table class="bill-table">
             <thead>
-              <tr><th>Username</th><th>Role</th><th>Add</th><th>Edit</th><th>Delete</th><th>Authenticator 2FA</th><th>Action</th></tr>
+              <tr><th>Username</th><th>Role</th><th>Add</th><th>Edit</th><th>Delete</th><th>Bill / Est</th><th>Authenticator 2FA</th><th>Action</th></tr>
             </thead>
             <tbody id="usersTableBody"></tbody>
           </table>
@@ -1302,8 +1313,12 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
     if (!currentUser.perms.add && !currentUser.perms.edit) {
       $('addItemCard').classList.add('hidden');
     }
+    const canBill = currentUser.role === 'Admin' || !currentUser.perms || currentUser.perms.bill !== false;
+    document.querySelectorAll('.menu-nav-btn[data-sec="sec-billing"], .menu-nav-btn[data-sec="sec-history"]').forEach(btn => {
+      btn.classList.toggle('hidden', !canBill);
+    });
     render();
-    loadBillsHistory();
+    if (canBill) loadBillsHistory();
     loadStockRecords();
     startBackgroundPolling();
   }
@@ -2217,36 +2232,58 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
     } catch (e) {}
   }
 
+  let activeHistoryFilter = 'all';
+
+  function isEstimateDoc(b) {
+    return /^EST-/i.test(String((b && b.billNo) || '')) || /^EST_/i.test(String((b && b.billId) || ''));
+  }
+
   function renderSavedBillsList() {
     const query = $('savedBillSearch').value.trim().toLowerCase();
+    const dateFilter = ($('savedBillDateFilter') && $('savedBillDateFilter').value || '').trim();
     const resultsBox = $('savedBillsResults');
     resultsBox.innerHTML = '';
 
-    const filtered = savedBills.filter(b =>
-      String(b.billNo).toLowerCase().includes(query) ||
-      String(b.customer).toLowerCase().includes(query)
-    );
+    const filtered = savedBills.filter(b => {
+      const isEst = isEstimateDoc(b);
+      if (activeHistoryFilter === 'estimate' && !isEst) return false;
+      if (activeHistoryFilter === 'bill' && isEst) return false;
+      if (dateFilter && String(b.date || '').trim() !== dateFilter) return false;
+      if (!query) return true;
+      return (
+        String(b.billNo || '').toLowerCase().includes(query) ||
+        String(b.customer || '').toLowerCase().includes(query) ||
+        String(b.date || '').toLowerCase().includes(query) ||
+        formatPrintDate(b.date).toLowerCase().includes(query)
+      );
+    });
 
     if (!filtered.length) {
-      resultsBox.innerHTML = '<div class="empty">No matching saved bills found.</div>';
+      resultsBox.innerHTML = '<div class="empty">No matching saved bills or estimates found.</div>';
       return;
     }
 
     filtered.forEach(b => {
       const uid = String(b.billId || b.billNo);
+      const isEst = isEstimateDoc(b);
       const dueVal = Number(b.dueAmount || 0);
-      const statusHtml = dueVal > 0.009
-        ? ` | Due: <b style="color:#b91c1c">₹${dueVal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</b>`
-        : ` | <b style="color:#16834b">Paid in Full</b>`;
+      const statusHtml = isEst
+        ? ` | <b style="color:#7c3aed">Quotation / Estimate</b>`
+        : (dueVal > 0.009
+          ? ` | Due: <b style="color:#b91c1c">₹${dueVal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</b>`
+          : ` | <b style="color:#16834b">Paid in Full</b>`);
+      const typeBadge = isEst
+        ? `<span style="background:#ede9fe;color:#6d28d9;padding:1px 7px;border-radius:5px;font-size:11px;font-weight:800;margin-right:6px">ESTIMATE</span>`
+        : `<span style="background:#dbeafe;color:#1e40af;padding:1px 7px;border-radius:5px;font-size:11px;font-weight:800;margin-right:6px">BILL</span>`;
 
       const div = document.createElement('div');
       div.className = 'panel';
       div.style.marginBottom = '10px';
-      div.style.background = '#fafbfc';
+      div.style.background = isEst ? '#faf5ff' : '#fafbfc';
       div.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
           <div>
-            <div style="font-weight:700;font-size:15px">Bill No: ${escapeHtml(b.billNo)} <span style="font-weight:400;font-size:12.5px;color:#64748b">(${escapeHtml(formatPrintDate(b.date))})</span></div>
+            <div style="font-weight:700;font-size:15px">${typeBadge}${isEst ? 'Est No' : 'Bill No'}: ${escapeHtml(b.billNo)} <span style="font-weight:400;font-size:12.5px;color:#64748b">(${escapeHtml(formatPrintDate(b.date))})</span></div>
             <div style="font-size:13.5px;color:#334155">Customer: <b>${escapeHtml(b.customer)}</b></div>
             <div style="font-size:12.5px;color:#0f766e">Items: ${(b.items || []).length} | Total: ₹${Number(b.grandTotal).toLocaleString('en-IN', { minimumFractionDigits: 2 })}${statusHtml}</div>
           </div>
@@ -2297,6 +2334,16 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
   };
 
   $('savedBillSearch').addEventListener('input', renderSavedBillsList);
+  if ($('savedBillDateFilter')) $('savedBillDateFilter').addEventListener('change', renderSavedBillsList);
+  if ($('clearHistDateBtn')) $('clearHistDateBtn').onclick = () => { if ($('savedBillDateFilter')) $('savedBillDateFilter').value = ''; renderSavedBillsList(); };
+  document.querySelectorAll('.stock-pill[data-hist-filter]').forEach(p => {
+    p.onclick = () => {
+      document.querySelectorAll('.stock-pill[data-hist-filter]').forEach(x => x.classList.remove('active'));
+      p.classList.add('active');
+      activeHistoryFilter = p.getAttribute('data-hist-filter');
+      renderSavedBillsList();
+    };
+  });
   $('syncBillsBtn').onclick = loadBillsHistory;
 
   // ==========================================
@@ -2311,18 +2358,40 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
         (data.users || []).forEach(u => {
           const tr = document.createElement('tr');
           const isMainAdmin = u.username.toLowerCase() === 'admin';
+          const isAdminRole = String(u.role || '').toLowerCase() === 'admin';
+          const billAllowed = isAdminRole || (u.perms && u.perms.bill !== false);
           tr.innerHTML = `
             <td><strong>${escapeHtml(u.username)}</strong></td>
             <td>${escapeHtml(u.role)}</td>
             <td>${u.perms.add ? '✓' : '✕'}</td>
             <td>${u.perms.edit ? '✓' : '✕'}</td>
             <td>${u.perms.del ? '✓' : '✕'}</td>
+            <td style="text-align:center"><input type="checkbox" class="chk-user-bill" ${billAllowed ? 'checked' : ''} ${isAdminRole ? 'disabled' : ''} title="Allow / Disallow Billing & Estimate"></td>
             <td style="white-space:nowrap">
               <span style="font-size:12px;font-weight:700;color:${u.hasTotp ? '#16834b' : '#b45309'};margin-right:6px">${u.hasTotp ? '✓ Active' : 'Pending'}</span>
               <button type="button" class="secondary btn-sm btn-regen-totp">↻ Reset Key</button>
             </td>
             <td>${!isMainAdmin ? '<button type="button" class="danger btn-sm btn-del-user">Delete</button>' : '-'}</td>
           `;
+          const billChk = tr.querySelector('.chk-user-bill');
+          if (billChk && !isAdminRole) {
+            billChk.addEventListener('change', async () => {
+              const allow = billChk.checked;
+              billChk.disabled = true;
+              try {
+                const r = await postInventoryAction({ action: 'toggleUserBillPerm', targetUsername: u.username, allow });
+                if (!r || r.status !== 'ok') {
+                  billChk.checked = !allow;
+                  alert((r && r.message) || 'Permission update failed.');
+                }
+              } catch (e) {
+                billChk.checked = !allow;
+                alert('Network error while updating permission.');
+              } finally {
+                billChk.disabled = false;
+              }
+            });
+          }
           tr.querySelector('.btn-regen-totp').addEventListener('click', () => window.regenerateUserTotp(u.username));
           const delBtn = tr.querySelector('.btn-del-user');
           if (delBtn) delBtn.addEventListener('click', () => window.deleteStaffUser(u.username));
@@ -2351,7 +2420,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
       username: $('uNewName').value.trim(),
       password: $('uNewPass').value.trim(),
       role: $('uNewRole').value,
-      perms: { add: $('uPermAdd').checked, edit: $('uPermEdit').checked, del: $('uPermDel').checked, users: $('uNewRole').value === 'Admin' }
+      perms: { add: $('uPermAdd').checked, edit: $('uPermEdit').checked, del: $('uPermDel').checked, users: $('uNewRole').value === 'Admin', bill: $('uNewRole').value === 'Admin' || ($('uPermBill') ? $('uPermBill').checked : true) }
     };
     if (!targetUser.username || targetUser.password.length < 8) {
       alert('Username aur kam se kam 8 characters ka Password zaroori hai.');
@@ -2970,6 +3039,16 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
         $('waParseStatus').textContent = 'Koi valid item line nahi mili.';
         return;
       }
+      const shouldReplace = !$('waReplaceOldChk') || $('waReplaceOldChk').checked;
+      if (shouldReplace) {
+        billItems = [];
+        editingBillId = null;
+        editingBillNo = null;
+        if ($('billAdjustment')) $('billAdjustment').value = '';
+        if ($('billAdvance')) $('billAdvance').value = '';
+        if ($('billActionStatus')) $('billActionStatus').textContent = '';
+        refreshCurrentBillNoUI();
+      }
       let matched = 0, unmatched = 0;
       parsed.forEach(p => {
         const inv = findBestInventoryMatchForLine(p.rawName);
@@ -2999,10 +3078,60 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
     return { cust, dt, estNo, items: billItems.slice(), subTotal, adjObj, grandTotal };
   }
 
+  function getNextEstimateNo() {
+    let maxN = 0;
+    savedBills.forEach(b => {
+      const m = String(b.billNo || '').match(/^EST-(\d+)$/i);
+      if (m) maxN = Math.max(maxN, parseInt(m[1], 10) || 0);
+    });
+    return 'EST-' + ('000' + (maxN + 1)).slice(-3);
+  }
+
+  async function saveEstimateToHistory(estData) {
+    try {
+      const isExistingEst = editingBillId && /^EST_/i.test(String(editingBillId));
+      const estNo = isExistingEst ? editingBillNo : getNextEstimateNo();
+      const estId = isExistingEst ? editingBillId : ('EST_' + Date.now());
+      const dateVal = $('billDate').value || new Date().toISOString().slice(0, 10);
+      const record = {
+        billId: estId,
+        billNo: estNo,
+        customer: estData.cust,
+        date: dateVal,
+        items: JSON.parse(JSON.stringify(estData.items)),
+        subTotal: estData.subTotal,
+        adjustmentRaw: estData.adjObj.raw,
+        adjustmentAmount: estData.adjObj.amount,
+        advance: 0,
+        grandTotal: estData.grandTotal,
+        dueAmount: 0
+      };
+      const res = await postInventoryAction({ action: 'saveBill', bill: record });
+      if (res && res.status === 'ok') {
+        editingBillId = estId;
+        editingBillNo = estNo;
+        const idx = savedBills.findIndex(x => String(x.billId || x.billNo) === String(estId));
+        if (idx > -1) savedBills[idx] = record;
+        else savedBills.unshift(record);
+        localStorage.setItem('talha_bills_cache', JSON.stringify(savedBills));
+        renderSavedBillsList();
+        if ($('billActionStatus')) {
+          $('billActionStatus').style.color = '#6d28d9';
+          $('billActionStatus').textContent = `✓ Estimate ${estNo} saved to History!`;
+        }
+      }
+      return estNo;
+    } catch (e) {
+      return estData.estNo;
+    }
+  }
+
   if ($('exportEstimatePdfBtn')) {
-    $('exportEstimatePdfBtn').onclick = () => {
+    $('exportEstimatePdfBtn').onclick = async () => {
       if (!billItems.length) { alert('Pehle Estimate mein kam se kam 1 item add karein.'); return; }
       const d = getCurrentEstimateData();
+      const savedNo = await saveEstimateToHistory(d);
+      d.estNo = savedNo || d.estNo;
       const rows = d.items.map((b, i) => {
         const qty = Number(b.qty) || 1;
         const rate = Number(b.rate) || 0;
@@ -3090,9 +3219,11 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
   }
 
   if ($('exportEstimateJpgBtn')) {
-    $('exportEstimateJpgBtn').onclick = () => {
+    $('exportEstimateJpgBtn').onclick = async () => {
       if (!billItems.length) { alert('Pehle Estimate mein kam se kam 1 item add karein.'); return; }
       const d = getCurrentEstimateData();
+      const savedNo = await saveEstimateToHistory(d);
+      d.estNo = savedNo || d.estNo;
       const W = 1200;
       const pad = 48;
       const tableW = W - pad * 2;
