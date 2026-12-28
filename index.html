@@ -376,6 +376,8 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
     <input id="loginUser" type="text" placeholder="Username (e.g. admin)" style="margin-bottom:10px">
     <input id="loginPass" type="password" placeholder="Password" style="margin-bottom:12px">
     <button type="button" id="loginBtn" style="width:100%;padding:11px">Login</button>
+    <button type="button" id="bioLoginBtn" class="hidden" style="width:100%;padding:11px;margin-top:8px;background:linear-gradient(135deg,#0f766e,#0d9488);color:#fff;font-weight:800">👆 Login with Fingerprint / Face ID</button>
+    <div id="bioLoginHint" class="hidden" style="font-size:11.5px;color:#475569;margin-top:5px"></div>
     <div class="forgot-link-row">
       <button type="button" id="openForgotBtn" class="btn-forgot-link">Forgot Password (TOTP)?</button>
     </div>
@@ -437,6 +439,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
       </div>
       <div class="header-actions">
         <button type="button" class="btn-notif-bell" id="enableNotifBtn">Alerts: <span id="notifStateText">Off</span></button>
+        <button type="button" class="btn-notif-bell" id="bioToggleBtn" title="Enable / Disable Fingerprint Login on this device">👆 <span id="bioStateText">Off</span></button>
         <button type="button" class="btn-logout" id="logoutBtn">Logout</button>
         <button type="button" class="btn-shutter-arrow" id="toggleMenuShutterBtn" title="Hide / Show Menu" aria-label="Toggle Menu">▲</button>
       </div>
@@ -449,6 +452,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
       <button type="button" class="menu-nav-btn" data-sec="sec-history">Billing History <span class="menu-badge" id="histBadgeCount" style="background:#0f766e">0</span></button>
       <button type="button" class="menu-nav-btn" data-sec="sec-stock">Stock Entry <span class="menu-badge" id="stockBadgeCount" style="background:#b45309">0</span></button>
       <button type="button" class="menu-nav-btn hidden" id="usersTabBtn" data-sec="sec-users">Staff Users</button>
+      <a class="menu-nav-btn" id="websiteAdminLinkBtn" href="https://script.google.com/macros/s/AKfycbz20ij1xCB5TqOsxfWG9TsijfYDXVrGQbYA_RTkNOUALzUfgLDLPvyMI84BE3OwO0oWXA/exec?page=admin" target="_blank" rel="noopener" style="text-decoration:none;background:linear-gradient(135deg,#facc15,#f59e0b);color:#0f172a;font-weight:800;display:inline-flex;align-items:center;gap:4px">🌐 Website Admin ↗</a>
     </div>
   </header>
 
@@ -1327,6 +1331,147 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
     sessionStorage.removeItem('talha_auth');
     location.reload();
   };
+
+  // ==========================================
+  // FINGERPRINT / FACE ID / WINDOWS HELLO UNLOCK (WebAuthn + AES-GCM)
+  // ==========================================
+  const BIO_STORE_KEY = 'talha_bio_lock_v1';
+  const bufToB64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const b64uToBuf = s => {
+    const pad = s.replace(/-/g, '+').replace(/_/g, '/');
+    const bin = atob(pad + '==='.slice((pad.length + 3) % 4));
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return arr.buffer;
+  };
+  const bioSupported = () => Boolean(window.isSecureContext && window.PublicKeyCredential && navigator.credentials && window.crypto && window.crypto.subtle);
+
+  async function deriveBioKey(credIdB64, saltB64) {
+    const enc = new TextEncoder();
+    const baseKey = await crypto.subtle.importKey('raw', enc.encode(credIdB64), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt: b64uToBuf(saltB64), iterations: 60000, hash: 'SHA-256' },
+      baseKey,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt', 'decrypt']
+    );
+  }
+
+  function loadBioStore() {
+    try { return JSON.parse(localStorage.getItem(BIO_STORE_KEY) || 'null'); } catch (e) { return null; }
+  }
+
+  function refreshBioUI() {
+    const rec = loadBioStore();
+    const enabled = Boolean(rec && rec.credId && rec.iv && rec.ct && rec.salt);
+    if ($('bioStateText')) $('bioStateText').textContent = enabled ? 'On' : 'Off';
+    if ($('bioToggleBtn')) $('bioToggleBtn').style.background = enabled ? 'rgba(16,185,129,0.28)' : '';
+    if ($('bioLoginBtn')) $('bioLoginBtn').classList.toggle('hidden', !enabled);
+    if ($('bioLoginHint')) {
+      if (enabled && rec.username) {
+        $('bioLoginHint').classList.remove('hidden');
+        $('bioLoginHint').textContent = `Saved for: ${rec.username} (this device only)`;
+      } else {
+        $('bioLoginHint').classList.add('hidden');
+      }
+    }
+  }
+
+  if ($('bioToggleBtn')) {
+    $('bioToggleBtn').onclick = async () => {
+      if (!bioSupported()) {
+        alert('Fingerprint login sirf HTTPS link par kaam karta hai (local file:/// par browser block karta hai).');
+        return;
+      }
+      const existing = loadBioStore();
+      if (existing) {
+        if (confirm('Is device par Fingerprint / Face ID login band karna hai?')) {
+          localStorage.removeItem(BIO_STORE_KEY);
+          refreshBioUI();
+        }
+        return;
+      }
+      if (!authCreds.username || !authCreds.password) {
+        alert('Pehle username aur password se login karein.');
+        return;
+      }
+      try {
+        const challenge = crypto.getRandomValues(new Uint8Array(32));
+        const userId = new TextEncoder().encode('talha_' + authCreds.username);
+        const cred = await navigator.credentials.create({
+          publicKey: {
+            challenge,
+            rp: { name: 'Talha Inventory & Billing' },
+            user: { id: userId, name: authCreds.username, displayName: authCreds.username },
+            pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+            authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
+            timeout: 60000
+          }
+        });
+        if (!cred || !cred.rawId) return;
+        const credIdB64 = bufToB64u(cred.rawId);
+        const saltB64 = bufToB64u(crypto.getRandomValues(new Uint8Array(16)));
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const key = await deriveBioKey(credIdB64, saltB64);
+        const plain = new TextEncoder().encode(JSON.stringify({ username: authCreds.username, password: authCreds.password }));
+        const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plain);
+        localStorage.setItem(BIO_STORE_KEY, JSON.stringify({
+          username: authCreds.username,
+          credId: credIdB64,
+          salt: saltB64,
+          iv: bufToB64u(iv),
+          ct: bufToB64u(ct)
+        }));
+        refreshBioUI();
+        alert(`✓ Fingerprint / Face ID enabled for "${authCreds.username}"! Agli baar seedha fingerprint se login karein.`);
+      } catch (e) {
+        if (e && e.name !== 'NotAllowedError') {
+          alert('Fingerprint setup failed: ' + (e.message || 'Not supported on this browser/device.'));
+        }
+      }
+    };
+  }
+
+  if ($('bioLoginBtn')) {
+    $('bioLoginBtn').onclick = async () => {
+      if (!bioSupported()) {
+        $('loginErr').textContent = 'Fingerprint login requires an HTTPS link.';
+        return;
+      }
+      const rec = loadBioStore();
+      if (!rec || !rec.credId || !rec.salt || !rec.iv || !rec.ct) {
+        $('loginErr').textContent = 'Fingerprint is not enabled on this device.';
+        return;
+      }
+      $('loginErr').textContent = '';
+      $('bioLoginBtn').disabled = true;
+      try {
+        const assertion = await navigator.credentials.get({
+          publicKey: {
+            challenge: crypto.getRandomValues(new Uint8Array(32)),
+            allowCredentials: [{ id: b64uToBuf(rec.credId), type: 'public-key' }],
+            userVerification: 'required',
+            timeout: 60000
+          }
+        });
+        if (!assertion) throw new Error('Cancelled');
+        const key = await deriveBioKey(rec.credId, rec.salt);
+        const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64uToBuf(rec.iv) }, key, b64uToBuf(rec.ct));
+        const creds = JSON.parse(new TextDecoder().decode(pt));
+        $('loginUser').value = creds.username || '';
+        $('loginPass').value = creds.password || '';
+        $('loginBtn').click();
+      } catch (e) {
+        if (e && e.name !== 'NotAllowedError') {
+          $('loginErr').textContent = 'Fingerprint verification failed. Please login with password.';
+        }
+      } finally {
+        $('bioLoginBtn').disabled = false;
+      }
+    };
+  }
+  refreshBioUI();
 
   const savedAuth = sessionStorage.getItem('talha_auth');
   if (savedAuth) {
