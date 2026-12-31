@@ -404,10 +404,13 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
 .bc-preview-wrap{background:#e2e8f0;border:1px dashed #94a3b8;border-radius:10px;padding:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;margin-top:10px;min-height:110px}
 .bc-sticker-card{background:#fff;border:1px solid #cbd5e1;box-shadow:0 3px 10px rgba(15,23,42,0.12);overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;color:#000;font-family:Arial,Helvetica,sans-serif;box-sizing:border-box}
 .bc-sticker-card svg{max-width:100%;display:block}
-.bc-label-items{max-height:210px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:8px;margin-top:8px}
-.bc-label-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid #f1f5f9;font-size:12.5px}
+.bc-label-items{max-height:260px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:8px;margin-top:8px}
+.bc-label-row{display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:9px 11px;border-bottom:1px solid #e2e8f0;font-size:13px}
 .bc-label-row:last-child{border-bottom:none}
-.bc-qty-inp{width:58px !important;padding:4px 6px !important;text-align:center;font-weight:800;font-size:13px !important}
+.bc-row-name{font-weight:700;color:#0f172a;line-height:1.3;word-break:break-word}
+.bc-row-meta{font-size:11.5px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;line-height:1.25}
+.bc-row-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:2px}
+.bc-qty-inp{width:64px !important;padding:5px 7px !important;text-align:center;font-weight:800;font-size:13.5px !important}
 @media(max-width:600px){
   .stock-kpi-grid{grid-template-columns:1fr 1fr;gap:6px}
   .stock-kpi-card{padding:9px 10px}
@@ -4322,14 +4325,18 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
       const row = document.createElement('div');
       row.className = 'bc-label-row';
       row.innerHTML = `
-        <div style="min-width:0;flex:1">
-          <div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(it.name)}${it.brand ? ` <span style="color:#0055ff">(${escapeHtml(it.brand)})</span>` : ''}</div>
-          <div style="font-size:11px;color:${code ? '#166534' : '#b45309'};font-family:ui-monospace,Consolas,monospace">${code ? '🏷️ ' + escapeHtml(code) : '⚠️ No barcode yet — click Generate above'} &bull; ₹${(Number(it.sell) || 0).toLocaleString('en-IN')}</div>
+        <div class="bc-row-name">${escapeHtml(it.name)}</div>
+        <div class="bc-row-meta">
+          ${it.brand ? `<span style="color:#0055ff;font-weight:700">(${escapeHtml(it.brand)})</span>` : ''}
+          <span style="color:${code ? '#166534' : '#b45309'};font-family:ui-monospace,Consolas,monospace">${code ? '🏷️ ' + escapeHtml(code) : '⚠️ No barcode yet'}</span>
+          <span style="font-weight:800;color:#0f172a">&bull; ₹${(Number(it.sell) || 0).toLocaleString('en-IN')}</span>
         </div>
-        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
-          <label style="margin:0;font-size:11px;color:#64748b">Qty</label>
-          <input type="number" min="1" max="999" class="bc-qty-inp" value="${entry.qty}">
-          <button type="button" class="secondary btn-sm bc-rm-btn" style="padding:4px 8px">✕</button>
+        <div class="bc-row-actions">
+          <div style="display:flex;align-items:center;gap:6px">
+            <label style="margin:0;font-size:12px;color:#475569;font-weight:700">Qty</label>
+            <input type="number" min="1" max="999" class="bc-qty-inp" value="${entry.qty}">
+          </div>
+          <button type="button" class="secondary btn-sm bc-rm-btn" style="padding:5px 10px">✕ Remove</button>
         </div>
       `;
       row.querySelector('.bc-qty-inp').addEventListener('input', e => {
@@ -4407,11 +4414,15 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
       const row = document.createElement('div');
       row.className = 'bc-label-row';
       row.innerHTML = `
-        <div style="min-width:0;flex:1">
-          <div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(it.name)}${it.brand ? ` <span style="color:#0055ff">(${escapeHtml(it.brand)})</span>` : ''}</div>
-          <div style="font-size:11px;color:${code ? '#166534' : '#b45309'};font-family:ui-monospace,Consolas,monospace">${code ? '🏷️ ' + escapeHtml(code) : 'No barcode yet'} &bull; ₹${(Number(it.sell) || 0).toLocaleString('en-IN')}</div>
+        <div class="bc-row-name">${escapeHtml(it.name)}</div>
+        <div class="bc-row-meta">
+          ${it.brand ? `<span style="color:#0055ff;font-weight:700">(${escapeHtml(it.brand)})</span>` : ''}
+          <span style="color:${code ? '#166534' : '#b45309'};font-family:ui-monospace,Consolas,monospace">${code ? '🏷️ ' + escapeHtml(code) : 'No barcode yet'}</span>
+          <span style="font-weight:800;color:#0f172a">&bull; ₹${(Number(it.sell) || 0).toLocaleString('en-IN')}</span>
         </div>
-        <button type="button" class="btn-bill-add btn-sm bc-srch-add-btn" style="flex-shrink:0">+ Add</button>
+        <div class="bc-row-actions" style="justify-content:flex-end">
+          <button type="button" class="btn-bill-add btn-sm bc-srch-add-btn" style="padding:5px 14px">+ Add</button>
+        </div>
       `;
       row.querySelector('.bc-srch-add-btn').onclick = () => {
         const existing = bcLabelQueue.find(q => String(q.item.id) === String(it.id));
