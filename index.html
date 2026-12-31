@@ -557,9 +557,10 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
       <div style="grid-column:span 2">
         <label for="bcLayoutMode">Print Paper Mode</label>
         <select id="bcLayoutMode">
-          <option value="thermal" selected>Thermal Roll (1 sticker per page)</option>
-          <option value="a4">A4 Sticker Sheet (auto-fit grid)</option>
+          <option value="a4" selected>A4 / Letter Sheet Grid (Multiple stickers per page)</option>
+          <option value="thermal">Thermal Roll Printer (1 sticker per label)</option>
         </select>
+        <div id="bcLayoutHint" style="font-size:11px;color:#047857;font-weight:700;margin-top:3px"></div>
       </div>
       <div>
         <label for="bcGapMm">A4 Gap (mm)</label>
@@ -583,6 +584,13 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
       <div id="bcLivePreviewBox"></div>
     </div>
 
+    <!-- Search & Add Item inside Barcode Print Modal -->
+    <div style="margin-top:12px">
+      <label for="bcItemSearch" style="margin:0 0 4px;font-size:12px;font-weight:700;color:#0f294a">Search &amp; Add Item to Print</label>
+      <input id="bcItemSearch" type="search" placeholder="Item name, brand ya barcode type karein…" style="width:100%;padding:9px 11px;font-size:14px;border:1.5px solid #cbd5e1;border-radius:9px">
+      <div id="bcSearchResults" class="bc-label-items hidden" style="max-height:160px;margin-top:6px;background:#f8fafc"></div>
+    </div>
+
     <!-- Selected Items -->
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-top:12px">
       <strong style="font-size:13.5px;color:#0f294a">Stickers to Print (<span id="bcTotalCopies">0</span>)</strong>
@@ -592,7 +600,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
       </div>
     </div>
     <div id="bcLabelItemsList" class="bc-label-items">
-      <div class="empty" style="padding:14px">Kisi item card par <strong>🏷️ Label</strong> dabayein ya upar <strong>+ All Filtered</strong> click karein.</div>
+      <div class="empty" style="padding:14px">Upar search box se item add karein, ya item card par <strong>🏷️ Label</strong> dabayein.</div>
     </div>
 
     <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
@@ -4346,7 +4354,10 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
       });
     }
     if ($('bcGenStatus')) $('bcGenStatus').textContent = '';
+    if ($('bcItemSearch')) $('bcItemSearch').value = '';
+    if ($('bcSearchResults')) { $('bcSearchResults').classList.add('hidden'); $('bcSearchResults').innerHTML = ''; }
     updateBcCoverageText();
+    updateBcLayoutHint();
     renderBcLabelQueue();
     if ($('barcodeLabelModal')) $('barcodeLabelModal').classList.add('open');
   }
@@ -4359,6 +4370,81 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
   if ($('closeBcLabelModalBtn')) $('closeBcLabelModalBtn').onclick = closeBarcodeLabelModal;
   if ($('bcCloseBottomBtn')) $('bcCloseBottomBtn').onclick = closeBarcodeLabelModal;
 
+  function updateBcLayoutHint() {
+    const hint = $('bcLayoutHint');
+    if (!hint) return;
+    const opts = getBcStickerOptions();
+    if (opts.layout === 'thermal') {
+      hint.style.color = '#b45309';
+      hint.textContent = 'Sirf Thermal Label Roll printers ke liye (1 sticker = 1 page). A4/PDF mein "Sheet Grid" chunein.';
+    } else {
+      const cols = Math.max(1, Math.floor((198 + opts.gapMm) / (opts.wMm + opts.gapMm)));
+      const rows = Math.max(1, Math.floor((285 + opts.gapMm) / (opts.hMm + opts.gapMm)));
+      hint.style.color = '#047857';
+      hint.textContent = `✓ Auto-grid: ~${cols} × ${rows} = ${cols * rows} stickers ek A4 page par fit honge.`;
+    }
+  }
+
+  function renderBcSearchResults() {
+    const inp = $('bcItemSearch');
+    const box = $('bcSearchResults');
+    if (!inp || !box) return;
+    const q = inp.value.trim();
+    if (!q) {
+      box.classList.add('hidden');
+      box.innerHTML = '';
+      return;
+    }
+    const found = filterItemsByQuery(q).slice(0, 20);
+    box.classList.remove('hidden');
+    if (!found.length) {
+      box.innerHTML = '<div class="empty" style="padding:10px;font-size:12px">No matching item found.</div>';
+      return;
+    }
+    box.innerHTML = '';
+    found.forEach(it => {
+      const code = findBarcodeForItem(it.id, it.name, it.brand);
+      const row = document.createElement('div');
+      row.className = 'bc-label-row';
+      row.innerHTML = `
+        <div style="min-width:0;flex:1">
+          <div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(it.name)}${it.brand ? ` <span style="color:#0055ff">(${escapeHtml(it.brand)})</span>` : ''}</div>
+          <div style="font-size:11px;color:${code ? '#166534' : '#b45309'};font-family:ui-monospace,Consolas,monospace">${code ? '🏷️ ' + escapeHtml(code) : 'No barcode yet'} &bull; ₹${(Number(it.sell) || 0).toLocaleString('en-IN')}</div>
+        </div>
+        <button type="button" class="btn-bill-add btn-sm bc-srch-add-btn" style="flex-shrink:0">+ Add</button>
+      `;
+      row.querySelector('.bc-srch-add-btn').onclick = () => {
+        const existing = bcLabelQueue.find(q => String(q.item.id) === String(it.id));
+        if (existing) existing.qty = Math.min(999, existing.qty + 1);
+        else bcLabelQueue.push({ item: it, qty: 1 });
+        renderBcLabelQueue();
+        showBcToast(`✓ Added: ${it.name}`);
+      };
+      box.append(row);
+    });
+  }
+
+  if ($('bcItemSearch')) {
+    $('bcItemSearch').addEventListener('input', renderBcSearchResults);
+    $('bcItemSearch').addEventListener('keydown', e => {
+      if (e.key !== 'Enter') return;
+      const q = $('bcItemSearch').value.trim();
+      if (!q) return;
+      const exact = findItemByBarcode(q) || (filterItemsByQuery(q).length === 1 ? filterItemsByQuery(q)[0] : null);
+      if (exact) {
+        e.preventDefault();
+        const existing = bcLabelQueue.find(x => String(x.item.id) === String(exact.id));
+        if (existing) existing.qty = Math.min(999, existing.qty + 1);
+        else bcLabelQueue.push({ item: exact, qty: 1 });
+        renderBcLabelQueue();
+        playScanBeep(true);
+        showBcToast(`✓ Added: ${exact.name}`);
+        $('bcItemSearch').value = '';
+        renderBcSearchResults();
+      }
+    });
+  }
+
   if ($('bcPresetSel')) {
     $('bcPresetSel').addEventListener('change', () => {
       const val = $('bcPresetSel').value;
@@ -4367,6 +4453,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
         $('bcWidthMm').value = w;
         $('bcHeightMm').value = h;
       }
+      updateBcLayoutHint();
       renderBcLivePreview();
     });
   }
@@ -4375,9 +4462,13 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
     if (!el) return;
     el.addEventListener('input', () => {
       if (id === 'bcWidthMm' || id === 'bcHeightMm') $('bcPresetSel').value = 'custom';
+      updateBcLayoutHint();
       renderBcLivePreview();
     });
-    el.addEventListener('change', renderBcLivePreview);
+    el.addEventListener('change', () => {
+      updateBcLayoutHint();
+      renderBcLivePreview();
+    });
   });
 
   if ($('bcAddFilteredBtn')) {
