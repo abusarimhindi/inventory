@@ -10,6 +10,7 @@
 <link rel="apple-touch-icon" href="./icon.png">
 <title>Item Rate Finder &amp; Billing</title>
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js" defer></script>
 <style>
 :root{font-family:Segoe UI,Roboto,Arial,sans-serif;color:#18212f;background:#f4f6f8}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -390,6 +391,23 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
 #bcToast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 #bcToast.warn{border-color:#f59e0b;color:#fef3c7}
 #bcToast.err{border-color:#ef4444;color:#fee2e2}
+
+/* Barcode Label Printer Modal */
+.btn-label-print{background:#4f46e5 !important;color:#fff !important}
+.btn-label-print:hover{background:#4338ca !important}
+.bc-label-gen-bar{background:#f0fdf4;border:1.5px solid #86efac;border-radius:10px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.bc-label-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin-top:8px}
+.bc-label-grid label{margin:0 0 3px;font-size:11.5px;color:#334155;font-weight:700}
+.bc-label-grid input,.bc-label-grid select{width:100%;padding:7px 8px;font-size:13px;border:1.5px solid #cbd5e1;border-radius:8px;background:#fff}
+.bc-chk-row{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px;font-size:12.5px;font-weight:700;color:#1e293b}
+.bc-chk-row label{margin:0;display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+.bc-preview-wrap{background:#e2e8f0;border:1px dashed #94a3b8;border-radius:10px;padding:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;margin-top:10px;min-height:110px}
+.bc-sticker-card{background:#fff;border:1px solid #cbd5e1;box-shadow:0 3px 10px rgba(15,23,42,0.12);overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;color:#000;font-family:Arial,Helvetica,sans-serif;box-sizing:border-box}
+.bc-sticker-card svg{max-width:100%;display:block}
+.bc-label-items{max-height:210px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:8px;margin-top:8px}
+.bc-label-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid #f1f5f9;font-size:12.5px}
+.bc-label-row:last-child{border-bottom:none}
+.bc-qty-inp{width:58px !important;padding:4px 6px !important;text-align:center;font-weight:800;font-size:13px !important}
 @media(max-width:600px){
   .stock-kpi-grid{grid-template-columns:1fr 1fr;gap:6px}
   .stock-kpi-card{padding:9px 10px}
@@ -493,6 +511,97 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
 </div>
 <div id="bcToast"></div>
 
+<!-- BARCODE STICKER GENERATOR & PRINT MODAL -->
+<div id="barcodeLabelModal" class="modal-backdrop" style="z-index:2050">
+  <div class="modal-card" style="max-width:650px;max-height:92vh;overflow-y:auto">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px">
+      <strong style="font-size:17px;color:#0f294a">🏷️ Barcode Generator &amp; Sticker Print</strong>
+      <button type="button" id="closeBcLabelModalBtn" class="secondary btn-sm">✕</button>
+    </div>
+
+    <!-- Bulk Auto-Generate Bar -->
+    <div class="bc-label-gen-bar">
+      <div style="font-size:12.5px;color:#14532d;line-height:1.35">
+        <div><strong id="bcCoverageText">Barcodes saved: 0 / 0 items</strong></div>
+        <div style="font-size:11px;color:#166534">Existing barcodes safe rahenge; sirf missing items ko unique EAN-13 milega.</div>
+      </div>
+      <button type="button" id="genMissingBcBtn" class="success btn-sm" style="white-space:nowrap">⚡ Generate Missing Barcodes</button>
+    </div>
+    <div id="bcGenStatus" style="font-size:12.5px;font-weight:700;margin-bottom:6px;min-height:16px"></div>
+
+    <!-- Sticker Size & Layout -->
+    <div class="bc-label-grid">
+      <div style="grid-column:span 2">
+        <label for="bcPresetSel">Sticker Size Preset</label>
+        <select id="bcPresetSel">
+          <option value="50x25" selected>50 × 25 mm (Standard Small Thermal)</option>
+          <option value="38x25">38 × 25 mm (Compact Thermal)</option>
+          <option value="40x20">40 × 20 mm (Mini Switch/Wire)</option>
+          <option value="50x38">50 × 38 mm (Medium Thermal)</option>
+          <option value="60x40">60 × 40 mm (Large Thermal)</option>
+          <option value="100x50">100 × 50 mm (Big Box / Carton)</option>
+          <option value="custom">Custom Size (mm)</option>
+        </select>
+      </div>
+      <div>
+        <label for="bcWidthMm">Width (mm)</label>
+        <input id="bcWidthMm" type="number" min="20" max="150" step="1" value="50">
+      </div>
+      <div>
+        <label for="bcHeightMm">Height (mm)</label>
+        <input id="bcHeightMm" type="number" min="15" max="120" step="1" value="25">
+      </div>
+    </div>
+
+    <div class="bc-label-grid">
+      <div style="grid-column:span 2">
+        <label for="bcLayoutMode">Print Paper Mode</label>
+        <select id="bcLayoutMode">
+          <option value="thermal" selected>Thermal Roll (1 sticker per page)</option>
+          <option value="a4">A4 Sticker Sheet (auto-fit grid)</option>
+        </select>
+      </div>
+      <div>
+        <label for="bcGapMm">A4 Gap (mm)</label>
+        <input id="bcGapMm" type="number" min="0" max="10" step="0.5" value="2">
+      </div>
+      <div>
+        <label for="bcPricePrefix">Price Label</label>
+        <input id="bcPricePrefix" type="text" value="MRP ₹" maxlength="10">
+      </div>
+    </div>
+
+    <div class="bc-chk-row">
+      <label><input type="checkbox" id="bcShowShop" checked> Shop Name</label>
+      <label><input type="checkbox" id="bcShowBrand" checked> Brand</label>
+      <label><input type="checkbox" id="bcShowPrice" checked> Sale Price</label>
+    </div>
+
+    <!-- Live Preview -->
+    <div class="bc-preview-wrap">
+      <div style="font-size:11px;font-weight:700;color:#475569" id="bcPreviewCap">Live Auto-Fit Preview (50 × 25 mm)</div>
+      <div id="bcLivePreviewBox"></div>
+    </div>
+
+    <!-- Selected Items -->
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-top:12px">
+      <strong style="font-size:13.5px;color:#0f294a">Stickers to Print (<span id="bcTotalCopies">0</span>)</strong>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button type="button" id="bcAddFilteredBtn" class="secondary btn-sm">+ All Filtered</button>
+        <button type="button" id="bcClearListBtn" class="secondary btn-sm">Clear</button>
+      </div>
+    </div>
+    <div id="bcLabelItemsList" class="bc-label-items">
+      <div class="empty" style="padding:14px">Kisi item card par <strong>🏷️ Label</strong> dabayein ya upar <strong>+ All Filtered</strong> click karein.</div>
+    </div>
+
+    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+      <button type="button" id="bcPrintNowBtn" class="btn-label-print" style="flex:1;padding:11px;font-weight:800">🖨️ Print Barcode Stickers</button>
+      <button type="button" id="bcCloseBottomBtn" class="secondary" style="padding:11px 16px">Close</button>
+    </div>
+  </div>
+</div>
+
 <!-- MAIN APP -->
 <div id="mainApp" class="hidden">
   <header>
@@ -539,6 +648,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
         <div class="search-actions-row">
           <button type="button" id="syncBtn">Sync Cloud</button>
           <button type="button" class="success" id="dashboardAddBtn">Add New Item</button>
+          <button type="button" class="btn-label-print" id="openLabelsBtn">🏷️ Print Labels</button>
           <label class="filebtn secondary" for="file" style="margin:0" id="uploadBtn">Import CSV</label>
           <input id="file" type="file" accept=".csv,.txt,text/csv">
         </div>
@@ -2057,6 +2167,13 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
       dealBtn.className = 'btn-deal';
       dealBtn.textContent = 'Deal';
 
+      const labelBtn = document.createElement('button');
+      labelBtn.type = 'button';
+      labelBtn.className = 'btn-label-print';
+      labelBtn.textContent = '🏷️ Label';
+      labelBtn.title = 'Print Barcode Sticker';
+      labelBtn.onclick = () => openBarcodeLabelModal([x]);
+
       const editBtn = document.createElement('button');
       editBtn.type = 'button';
       editBtn.className = 'secondary';
@@ -2081,7 +2198,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
         }
       };
 
-      controls.append(addBillBtn, dealBtn, editBtn, del);
+      controls.append(addBillBtn, labelBtn, dealBtn, editBtn, del);
       right.append(controls);
       row.append(left, right);
       itemWrapper.append(row);
@@ -4038,6 +4155,340 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
       handleStockBarcodeScan(raw);
     }
   });
+
+  // ==========================================
+  // BULK RANDOM UNIQUE BARCODE GENERATOR & AUTO-FIT STICKER PRINTER
+  // ==========================================
+  let bcLabelQueue = []; // [{ item, qty }]
+
+  function isValidEan13(code) {
+    const s = String(code || '').trim();
+    if (!/^\d{13}$/.test(s)) return false;
+    let sum = 0;
+    for (let i = 0; i < 12; i++) {
+      const d = parseInt(s.charAt(i), 10);
+      sum += (i % 2 === 0) ? d : d * 3;
+    }
+    const check = (10 - (sum % 10)) % 10;
+    return check === parseInt(s.charAt(12), 10);
+  }
+
+  function updateBcCoverageText() {
+    if (!$('bcCoverageText')) return;
+    let withBc = 0;
+    items.forEach(it => { if (findBarcodeForItem(it.id, it.name, it.brand)) withBc++; });
+    $('bcCoverageText').textContent = `Barcodes saved: ${withBc} / ${items.length} items`;
+  }
+
+  function getBcStickerOptions() {
+    const wMm = Math.max(20, Math.min(150, parseFloat($('bcWidthMm').value) || 50));
+    const hMm = Math.max(15, Math.min(120, parseFloat($('bcHeightMm').value) || 25));
+    const gapMm = Math.max(0, Math.min(10, parseFloat($('bcGapMm').value) || 0));
+    return {
+      wMm, hMm, gapMm,
+      layout: $('bcLayoutMode').value || 'thermal',
+      showShop: Boolean($('bcShowShop').checked),
+      showBrand: Boolean($('bcShowBrand').checked),
+      showPrice: Boolean($('bcShowPrice').checked),
+      pricePrefix: ($('bcPricePrefix').value || '₹').trim() + ' '
+    };
+  }
+
+  function computeStickerMetrics(wMm, hMm, displayName, showShop, showPrice) {
+    const pad = Math.min(3.0, Math.max(1.0, Math.min(wMm, hMm) * 0.055));
+    const inH = Math.max(10, hMm - pad * 2);
+    const len = String(displayName || '').length;
+
+    let namePt = Math.min(12.5, Math.max(5.0, Math.min(wMm * 0.145, hMm * 0.21)));
+    if (len > 45) namePt *= 0.66;
+    else if (len > 30) namePt *= 0.76;
+    else if (len > 20) namePt *= 0.87;
+    namePt = Math.max(4.2, +namePt.toFixed(2));
+
+    const shopPt = showShop ? +Math.min(9.0, Math.max(4.2, hMm * 0.135)).toFixed(2) : 0;
+    const pricePt = showPrice ? +Math.min(14.0, Math.max(6.0, hMm * 0.23)).toFixed(2) : 0;
+    const codePt = +Math.min(9.0, Math.max(4.5, hMm * 0.145)).toFixed(2);
+
+    // Reserve approximate vertical height in mm for text rows
+    const ptToMm = 0.3528;
+    const estLines = len > 24 ? 2 : 1;
+    const reservedMm =
+      (showShop ? shopPt * ptToMm * 1.25 : 0) +
+      (namePt * ptToMm * 1.22 * estLines) +
+      (showPrice ? pricePt * ptToMm * 1.28 : 0) +
+      (codePt * ptToMm * 1.2) +
+      1.2;
+    const bcHm = +Math.max(5.5, Math.min(inH * 0.56, inH - reservedMm)).toFixed(2);
+
+    return { pad: +pad.toFixed(2), namePt, shopPt, pricePt, codePt, bcHm };
+  }
+
+  function renderBarcodeSvgInto(svgEl, code, heightMm) {
+    if (!svgEl || !code) return;
+    if (typeof window.JsBarcode === 'function') {
+      const fmt = isValidEan13(code) ? 'EAN13' : 'CODE128';
+      try {
+        window.JsBarcode(svgEl, code, {
+          format: fmt,
+          lineColor: '#000000',
+          width: 2,
+          height: Math.max(24, Math.round(heightMm * 3.78)),
+          displayValue: false,
+          margin: 0
+        });
+        svgEl.setAttribute('preserveAspectRatio', 'none');
+        svgEl.style.width = '96%';
+        svgEl.style.height = heightMm + 'mm';
+        return;
+      } catch (e) {
+        try {
+          window.JsBarcode(svgEl, code, {
+            format: 'CODE128',
+            lineColor: '#000000',
+            width: 2,
+            height: Math.max(24, Math.round(heightMm * 3.78)),
+            displayValue: false,
+            margin: 0
+          });
+          svgEl.setAttribute('preserveAspectRatio', 'none');
+          svgEl.style.width = '96%';
+          svgEl.style.height = heightMm + 'mm';
+          return;
+        } catch (e2) {}
+      }
+    }
+    svgEl.outerHTML = `<div style="font-size:9px;color:#b91c1c">Barcode lib loading...</div>`;
+  }
+
+  function buildStickerCardElement(it, opts, isPreview) {
+    const code = findBarcodeForItem(it.id, it.name, it.brand) || '2000000000005';
+    const fullName = (opts.showBrand && it.brand) ? `${it.name} (${it.brand})` : String(it.name || 'Item');
+    const m = computeStickerMetrics(opts.wMm, opts.hMm, fullName, opts.showShop, opts.showPrice);
+    const scale = isPreview ? Math.min(2.6, Math.max(1.0, 260 / (opts.wMm * 3.78))) : 1;
+
+    const card = document.createElement('div');
+    card.className = 'bc-sticker-card';
+    card.style.width = (opts.wMm * scale) + 'mm';
+    card.style.height = (opts.hMm * scale) + 'mm';
+    card.style.padding = (m.pad * scale) + 'mm';
+
+    let html = '';
+    if (opts.showShop) {
+      html += `<div style="font-size:${m.shopPt * scale}pt;font-weight:700;letter-spacing:0.2px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%">TALHA SOLUTIONS</div>`;
+    }
+    html += `<div style="font-size:${m.namePt * scale}pt;font-weight:800;line-height:1.12;max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">${escapeHtml(fullName)}</div>`;
+    html += `<div style="width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:${0.35 * scale}mm"><svg class="bc-svg-target"></svg><div style="font-size:${m.codePt * scale}pt;font-weight:700;letter-spacing:0.8px;line-height:1;font-family:ui-monospace,Consolas,monospace">${escapeHtml(code)}</div></div>`;
+    if (opts.showPrice) {
+      const priceNum = Number(it.sell) || 0;
+      html += `<div style="font-size:${m.pricePt * scale}pt;font-weight:900;line-height:1.05;white-space:nowrap">${escapeHtml(opts.pricePrefix)}${priceNum.toLocaleString('en-IN')}</div>`;
+    }
+    card.innerHTML = html;
+    renderBarcodeSvgInto(card.querySelector('.bc-svg-target'), code, m.bcHm * scale);
+    return card;
+  }
+
+  function renderBcLivePreview() {
+    const box = $('bcLivePreviewBox');
+    if (!box) return;
+    const opts = getBcStickerOptions();
+    if ($('bcPreviewCap')) $('bcPreviewCap').textContent = `Live Auto-Fit Preview (${opts.wMm} × ${opts.hMm} mm • ${opts.layout === 'thermal' ? 'Thermal Roll' : 'A4 Grid'})`;
+    box.innerHTML = '';
+    const sample = (bcLabelQueue[0] && bcLabelQueue[0].item) || items[0] || { id: 'SAMPLE', name: 'Havells 9W LED Bulb Cool Day Light', brand: 'Havells', sell: 120 };
+    box.append(buildStickerCardElement(sample, opts, true));
+  }
+
+  function renderBcLabelQueue() {
+    const listEl = $('bcLabelItemsList');
+    if (!listEl) return;
+    const totalCopies = bcLabelQueue.reduce((s, q) => s + (Number(q.qty) || 0), 0);
+    if ($('bcTotalCopies')) $('bcTotalCopies').textContent = totalCopies;
+    if (!bcLabelQueue.length) {
+      listEl.innerHTML = '<div class="empty" style="padding:14px">Kisi item card par <strong>🏷️ Label</strong> dabayein ya upar <strong>+ All Filtered</strong> click karein.</div>';
+      renderBcLivePreview();
+      return;
+    }
+    listEl.innerHTML = '';
+    bcLabelQueue.forEach((entry, idx) => {
+      const it = entry.item;
+      const code = findBarcodeForItem(it.id, it.name, it.brand);
+      const row = document.createElement('div');
+      row.className = 'bc-label-row';
+      row.innerHTML = `
+        <div style="min-width:0;flex:1">
+          <div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(it.name)}${it.brand ? ` <span style="color:#0055ff">(${escapeHtml(it.brand)})</span>` : ''}</div>
+          <div style="font-size:11px;color:${code ? '#166534' : '#b45309'};font-family:ui-monospace,Consolas,monospace">${code ? '🏷️ ' + escapeHtml(code) : '⚠️ No barcode yet — click Generate above'} &bull; ₹${(Number(it.sell) || 0).toLocaleString('en-IN')}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+          <label style="margin:0;font-size:11px;color:#64748b">Qty</label>
+          <input type="number" min="1" max="999" class="bc-qty-inp" value="${entry.qty}">
+          <button type="button" class="secondary btn-sm bc-rm-btn" style="padding:4px 8px">✕</button>
+        </div>
+      `;
+      row.querySelector('.bc-qty-inp').addEventListener('input', e => {
+        entry.qty = Math.max(1, Math.min(999, parseInt(e.target.value, 10) || 1));
+        if ($('bcTotalCopies')) $('bcTotalCopies').textContent = bcLabelQueue.reduce((s, q) => s + (Number(q.qty) || 0), 0);
+      });
+      row.querySelector('.bc-rm-btn').onclick = () => {
+        bcLabelQueue.splice(idx, 1);
+        renderBcLabelQueue();
+      };
+      listEl.append(row);
+    });
+    renderBcLivePreview();
+  }
+
+  function openBarcodeLabelModal(initialItems) {
+    if (Array.isArray(initialItems) && initialItems.length) {
+      initialItems.forEach(it => {
+        const existing = bcLabelQueue.find(q => String(q.item.id) === String(it.id));
+        if (existing) existing.qty = Math.min(999, existing.qty + 1);
+        else bcLabelQueue.push({ item: it, qty: 1 });
+      });
+    }
+    if ($('bcGenStatus')) $('bcGenStatus').textContent = '';
+    updateBcCoverageText();
+    renderBcLabelQueue();
+    if ($('barcodeLabelModal')) $('barcodeLabelModal').classList.add('open');
+  }
+
+  function closeBarcodeLabelModal() {
+    if ($('barcodeLabelModal')) $('barcodeLabelModal').classList.remove('open');
+  }
+
+  if ($('openLabelsBtn')) $('openLabelsBtn').onclick = () => openBarcodeLabelModal([]);
+  if ($('closeBcLabelModalBtn')) $('closeBcLabelModalBtn').onclick = closeBarcodeLabelModal;
+  if ($('bcCloseBottomBtn')) $('bcCloseBottomBtn').onclick = closeBarcodeLabelModal;
+
+  if ($('bcPresetSel')) {
+    $('bcPresetSel').addEventListener('change', () => {
+      const val = $('bcPresetSel').value;
+      if (val !== 'custom') {
+        const [w, h] = val.split('x');
+        $('bcWidthMm').value = w;
+        $('bcHeightMm').value = h;
+      }
+      renderBcLivePreview();
+    });
+  }
+  ['bcWidthMm', 'bcHeightMm', 'bcGapMm', 'bcLayoutMode', 'bcPricePrefix', 'bcShowShop', 'bcShowBrand', 'bcShowPrice'].forEach(id => {
+    const el = $(id);
+    if (!el) return;
+    el.addEventListener('input', () => {
+      if (id === 'bcWidthMm' || id === 'bcHeightMm') $('bcPresetSel').value = 'custom';
+      renderBcLivePreview();
+    });
+    el.addEventListener('change', renderBcLivePreview);
+  });
+
+  if ($('bcAddFilteredBtn')) {
+    $('bcAddFilteredBtn').onclick = () => {
+      const rawQuery = $('search') ? $('search').value : '';
+      const baseFound = filterItemsByQuery(rawQuery);
+      const found = selectedSearchBrand
+        ? baseFound.filter(x => String(x.brand || '').trim().toLowerCase() === selectedSearchBrand.toLowerCase())
+        : baseFound;
+      if (!found.length) { showBcToast('No items match current filter.', 'warn'); return; }
+      found.forEach(it => {
+        if (!bcLabelQueue.some(q => String(q.item.id) === String(it.id))) {
+          bcLabelQueue.push({ item: it, qty: 1 });
+        }
+      });
+      renderBcLabelQueue();
+    };
+  }
+  if ($('bcClearListBtn')) {
+    $('bcClearListBtn').onclick = () => { bcLabelQueue = []; renderBcLabelQueue(); };
+  }
+
+  if ($('genMissingBcBtn')) {
+    $('genMissingBcBtn').onclick = async () => {
+      const btn = $('genMissingBcBtn');
+      const st = $('bcGenStatus');
+      if (!confirm('Kya sabhi items jinmein barcode nahi hai unmein random unique EAN-13 barcode generate karke save kar dein?\n(Existing barcodes change nahi honge.)')) return;
+      btn.disabled = true;
+      btn.textContent = 'Generating...';
+      if (st) { st.style.color = '#0369a1'; st.textContent = 'Unique barcodes generate aur save ho rahe hain...'; }
+      try {
+        const res = await postInventoryAction({ action: 'generateMissingBarcodes' });
+        if (res && res.status === 'ok' && Array.isArray(res.barcodes)) {
+          barcodeRecords = res.barcodes;
+          saveBarcodeCache();
+          updateBcCoverageText();
+          render();
+          renderBillQuickList();
+          renderBcLabelQueue();
+          playScanBeep(true);
+          if (st) {
+            st.style.color = '#166534';
+            st.textContent = res.addedCount > 0
+              ? `✓ Done! ${res.addedCount} naye unique barcodes save ho gaye (Total: ${res.totalBarcodes}).`
+              : `✓ Sabhi items mein pehle se barcodes saved hain (Total: ${res.totalBarcodes}).`;
+          }
+        } else {
+          if (st) { st.style.color = '#dc2626'; st.textContent = (res && res.message) || 'Barcode generation failed.'; }
+        }
+      } catch (e) {
+        if (st) { st.style.color = '#dc2626'; st.textContent = 'Network error while generating barcodes.'; }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '⚡ Generate Missing Barcodes';
+      }
+    };
+  }
+
+  if ($('bcPrintNowBtn')) {
+    $('bcPrintNowBtn').onclick = () => {
+      if (!bcLabelQueue.length) {
+        alert('Pehle kam se kam 1 item select karein (item card par 🏷️ Label dabayein ya + All Filtered click karein).');
+        return;
+      }
+      const missing = bcLabelQueue.filter(q => !findBarcodeForItem(q.item.id, q.item.name, q.item.brand));
+      if (missing.length > 0) {
+        if (!confirm(`${missing.length} selected item(s) mein barcode save nahi hai.\nPehle upar "⚡ Generate Missing Barcodes" button dabana behtar rahega.\nPhir bhi print karna hai?`)) return;
+      }
+      const opts = getBcStickerOptions();
+      const cardsHtml = [];
+      bcLabelQueue.forEach(entry => {
+        const copies = Math.max(1, Math.min(999, Number(entry.qty) || 1));
+        const cardEl = buildStickerCardElement(entry.item, opts, false);
+        cardEl.style.border = opts.layout === 'thermal' ? 'none' : '0.25mm dashed #cbd5e1';
+        cardEl.style.boxShadow = 'none';
+        if (opts.layout === 'thermal') {
+          cardEl.style.pageBreakAfter = 'always';
+          cardEl.style.breakAfter = 'page';
+        }
+        const rawHtml = cardEl.outerHTML;
+        for (let c = 0; c < copies; c++) cardsHtml.push(rawHtml);
+      });
+
+      const pageCss = opts.layout === 'thermal'
+        ? `@page{size:${opts.wMm}mm ${opts.hMm}mm;margin:0} body{margin:0;padding:0;background:#fff} .sheet{display:block}`
+        : `@page{size:A4 portrait;margin:6mm} body{margin:0;padding:0;background:#fff} .sheet{display:flex;flex-wrap:wrap;gap:${opts.gapMm}mm;align-content:flex-start}`;
+
+      const html = `<!doctype html><html><head><meta charset="utf-8"><title>Barcode Stickers (${opts.wMm}x${opts.hMm}mm)</title>
+        <style>
+          *{box-sizing:border-box}
+          ${pageCss}
+          .bc-sticker-card{background:#fff;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;color:#000;font-family:Arial,Helvetica,sans-serif;page-break-inside:avoid;break-inside:avoid}
+          .bc-sticker-card:last-child{page-break-after:auto;break-after:auto}
+          .bc-sticker-card svg{max-width:100%;display:block}
+          @media print{.no-print{display:none !important}}
+        </style></head><body>
+        <div class="no-print" style="background:#0f294a;color:#fff;padding:8px 14px;font-family:Arial,sans-serif;font-size:13px;display:flex;justify-content:space-between;align-items:center">
+          <span><strong>${cardsHtml.length} Stickers</strong> (${opts.wMm} × ${opts.hMm} mm • ${opts.layout === 'thermal' ? 'Thermal Roll' : 'A4 Grid'}) — Margins: None, Scale: 100%</span>
+          <button onclick="window.print()" style="background:#facc15;color:#0f294a;border:none;border-radius:6px;padding:6px 14px;font-weight:800;cursor:pointer">🖨️ Print</button>
+        </div>
+        <div class="sheet">${cardsHtml.join('')}</div>
+        <script>window.onload=function(){setTimeout(function(){window.print();},260);};<\/script>
+        </body></html>`;
+
+      const win = window.open('', '_blank', 'width=860,height=720');
+      if (!win) { alert('Popup blocked! Browser mein popup allow karein.'); return; }
+      win.document.open();
+      win.document.write(html);
+      win.document.close();
+    };
+  }
 })();
 </script>
 
