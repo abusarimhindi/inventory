@@ -816,9 +816,16 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
       <section class="panel">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px">
           <strong style="font-size:17px">2. Customer Bill (<span id="uiBillNoLabel">001</span>)</strong>
-          <div class="actions" style="margin-top:0">
-            <input id="billCustName" type="text" placeholder="Customer Name (Optional)" style="width:210px;padding:8px 10px;font-size:14px">
-            <input id="billDate" type="date" style="width:155px;padding:8px 10px;font-size:14px">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;width:100%">
+            <div class="autocomplete-wrap" style="flex:1;min-width:185px">
+              <input id="billCustName" type="text" autocomplete="off" placeholder="Customer Name * (Required)" style="width:100%;padding:9px 10px;font-size:14px">
+              <div id="billCustSuggestions" class="autocomplete-list hidden"></div>
+            </div>
+            <div class="autocomplete-wrap" style="flex:1;min-width:165px">
+              <input id="billCustPhone" type="tel" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="Mobile No. * (10-digit)" style="width:100%;padding:9px 10px;font-size:14px">
+              <div id="billPhoneSuggestions" class="autocomplete-list hidden"></div>
+            </div>
+            <input id="billDate" type="date" style="width:155px;padding:9px 10px;font-size:14px">
           </div>
         </div>
 
@@ -1113,13 +1120,15 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
         </div>
         <datalist id="khataCustomerList"></datalist>
         <div class="formgrid">
-          <div>
-            <label for="khCustName">Customer / Party Name</label>
-            <input id="khCustName" type="text" list="khataCustomerList" placeholder="e.g. Sharma Electricals">
+          <div class="autocomplete-wrap">
+            <label for="khCustName">Customer / Party Name *</label>
+            <input id="khCustName" type="text" autocomplete="off" placeholder="e.g. Sharma Electricals">
+            <div id="khCustSuggestions" class="autocomplete-list hidden"></div>
           </div>
-          <div>
-            <label for="khPhone">WhatsApp Mobile (10-digit, optional)</label>
-            <input id="khPhone" type="tel" inputmode="numeric" maxlength="10" placeholder="e.g. 9876543210">
+          <div class="autocomplete-wrap">
+            <label for="khPhone">WhatsApp Mobile * (10-digit)</label>
+            <input id="khPhone" type="tel" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="e.g. 9876543210">
+            <div id="khPhoneSuggestions" class="autocomplete-list hidden"></div>
           </div>
         </div>
         <div class="pricegrid">
@@ -1664,6 +1673,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
     loadStockRecords();
     loadBarcodeRecords();
     loadKhataEntries();
+    loadCustomersDirectory();
     startBackgroundPolling();
   }
 
@@ -2608,6 +2618,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
     editingBillNo = null;
     refreshCurrentBillNoUI();
     $('billCustName').value = '';
+    if ($('billCustPhone')) $('billCustPhone').value = '';
     $('billAdjustment').value = '';
     $('billAdvance').value = '';
     $('billActionStatus').textContent = '';
@@ -2617,7 +2628,18 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
 
   $('saveBillBtn').onclick = async () => {
     if (!billItems.length) { alert('Please add at least one item.'); return; }
-    const cust = $('billCustName').value.trim() || 'Cash Customer';
+    const cust = $('billCustName').value.trim();
+    const custPhone = ($('billCustPhone') && $('billCustPhone').value || '').replace(/[^\d]/g, '').slice(-10);
+    if (!cust) {
+      alert('Customer Name zaroori hai! Kripya Customer Name enter karein.');
+      $('billCustName').focus();
+      return;
+    }
+    if (custPhone.length !== 10) {
+      alert('Valid 10-digit Customer Mobile Number zaroori hai!');
+      if ($('billCustPhone')) $('billCustPhone').focus();
+      return;
+    }
     const dateInputVal = $('billDate').value || new Date().toISOString().slice(0, 10);
     const subTotal = billItems.reduce((s, b) => s + ((Number(b.rate) || 0) * (Number(b.qty) || 1)), 0);
     const adjObj = computeAdjustment(subTotal, $('billAdjustment').value);
@@ -2633,6 +2655,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
       billId: billIdToUse,
       billNo: billNoToUse,
       customer: cust,
+      phone: custPhone,
       date: dateInputVal,
       items: JSON.parse(JSON.stringify(billItems)),
       subTotal,
@@ -2653,6 +2676,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
       if (idx > -1) savedBills[idx] = billRecord;
       else savedBills.unshift(billRecord);
       localStorage.setItem('talha_bills_cache', JSON.stringify(savedBills));
+      upsertLocalCustomer(cust, custPhone);
       refreshCurrentBillNoUI();
       renderSavedBillsList();
       renderKhataLedger();
@@ -2707,7 +2731,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
           <div style="text-align:right"><strong>Date:</strong> ${escapeHtml(dt)}</div>
         </div>
         <div style="border-bottom:1px dashed #000;padding-bottom:4px;margin-bottom:4px;word-break:break-word">
-          <strong>Cust:</strong> ${escapeHtml(cust)}
+          <strong>Cust:</strong> ${escapeHtml(cust)}${($('billCustPhone') && $('billCustPhone').value.trim()) ? `<br><strong>Mob:</strong> ${escapeHtml($('billCustPhone').value.trim())}` : ''}
         </div>
         <table style="width:100%;border-collapse:collapse;font-size:8.5pt">
           <thead>
@@ -2806,6 +2830,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
       return (
         String(b.billNo || '').toLowerCase().includes(query) ||
         String(b.customer || '').toLowerCase().includes(query) ||
+        String(b.phone || '').toLowerCase().includes(query) ||
         String(b.date || '').toLowerCase().includes(query) ||
         formatPrintDate(b.date).toLowerCase().includes(query)
       );
@@ -2837,7 +2862,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
           <div>
             <div style="font-weight:700;font-size:15px">${typeBadge}${isEst ? 'Est No' : 'Bill No'}: ${escapeHtml(b.billNo)} <span style="font-weight:400;font-size:12.5px;color:#64748b">(${escapeHtml(formatPrintDate(b.date))})</span></div>
-            <div style="font-size:13.5px;color:#334155">Customer: <b>${escapeHtml(b.customer)}</b></div>
+            <div style="font-size:13.5px;color:#334155">Customer: <b>${escapeHtml(b.customer)}</b>${b.phone ? ` <span style="color:#0369a1;font-weight:700">(📞 ${escapeHtml(b.phone)})</span>` : ''}</div>
             <div style="font-size:12.5px;color:#0f766e">Items: ${(b.items || []).length} | Total: ₹${Number(b.grandTotal).toLocaleString('en-IN', { minimumFractionDigits: 2 })}${statusHtml}</div>
           </div>
           <div style="display:flex;gap:6px">
@@ -2860,6 +2885,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
     currentBillNo = b.billNo;
     refreshCurrentBillNoUI();
     $('billCustName').value = b.customer || '';
+    if ($('billCustPhone')) $('billCustPhone').value = b.phone || '';
     if (b.date && /^\d{4}-\d{2}-\d{2}$/.test(b.date)) $('billDate').value = b.date;
     $('billAdjustment').value = b.adjustmentRaw || (b.adjustmentAmount ? String(b.adjustmentAmount) : '');
     $('billAdvance').value = Number(b.dueAmount || 0) > 0.009 ? (b.advance || 0) : '';
@@ -2879,6 +2905,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
       }
       savedBills = savedBills.filter(x => String(x.billId || x.billNo) !== String(uid));
       localStorage.setItem('talha_bills_cache', JSON.stringify(savedBills));
+      upsertLocalCustomer(cust, custPhone);
       refreshCurrentBillNoUI();
       renderSavedBillsList();
       renderKhataLedger();
@@ -4823,14 +4850,18 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
 
   function buildKhataPartiesMap() {
     const map = new Map();
-    const ensureParty = rawName => {
-      const clean = String(rawName || '').trim();
-      if (!clean || clean.toLowerCase() === 'cash customer') return null;
-      const key = clean.toLowerCase();
+    const ensureParty = (rawName, rawPhone) => {
+      const clean = String(rawName || '').trim() || 'Cash Customer';
+      const phone = String(rawPhone || '').replace(/[^\d]/g, '').slice(-10);
+      const isCash = clean.toLowerCase() === 'cash customer';
+      const key = (phone && phone.length === 10) ? ('p:' + phone) : ('n:' + clean.toLowerCase());
       if (!map.has(key)) {
-        map.set(key, { key, name: clean, phone: '', billDue: 0, manualCredit: 0, payments: 0, bills: [], txns: [], lastBillRef: '' });
+        map.set(key, { key, name: clean, phone: phone.length === 10 ? phone : '', isCash, billDue: 0, manualCredit: 0, payments: 0, bills: [], txns: [], lastBillRef: '' });
       }
-      return map.get(key);
+      const p = map.get(key);
+      if (phone.length === 10 && !p.phone) p.phone = phone;
+      if (p.isCash && !isCash) { p.name = clean; p.isCash = false; }
+      return p;
     };
 
     savedBills.forEach(b => {
@@ -4838,18 +4869,15 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
       if (isEst) return;
       const due = Math.max(0, Number(b.dueAmount) || 0);
       if (due <= 0.009) return;
-      const p = ensureParty(b.customer);
-      if (!p) return;
+      const p = ensureParty(b.customer, b.phone);
       p.billDue += due;
       p.bills.push(b);
       if (!p.lastBillRef) p.lastBillRef = `Bill #${b.billNo}`;
     });
 
     khataEntries.forEach(e => {
-      const p = ensureParty(e.customer);
-      if (!p) return;
+      const p = ensureParty(e.customer, e.phone);
       const amt = Math.max(0, Number(e.amount) || 0);
-      if (e.phone && !p.phone) p.phone = String(e.phone).replace(/[^\d]/g, '').slice(-10);
       if (e.type === 'Credit') p.manualCredit += amt;
       else p.payments += amt;
       p.txns.push(e);
@@ -5003,8 +5031,19 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
       const date = $('khDate').value || new Date().toISOString().slice(0, 10);
       const note = $('khNote').value.trim();
       const st = $('khataStatusMsg');
-      if (!customer || isNaN(amount) || amount <= 0) {
-        if (st) { st.style.color = '#dc2626'; st.textContent = 'Valid Customer Name aur Amount daalein.'; }
+      if (!customer) {
+        if (st) { st.style.color = '#dc2626'; st.textContent = 'Customer Name zaroori hai!'; }
+        $('khCustName').focus();
+        return;
+      }
+      if (phone.length !== 10) {
+        if (st) { st.style.color = '#dc2626'; st.textContent = 'Valid 10-digit Mobile Number zaroori hai!'; }
+        $('khPhone').focus();
+        return;
+      }
+      if (isNaN(amount) || amount <= 0) {
+        if (st) { st.style.color = '#dc2626'; st.textContent = 'Valid Amount daalein.'; }
+        $('khAmount').focus();
         return;
       }
       $('saveKhataBtn').disabled = true;
@@ -5016,6 +5055,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
         if (res && res.status === 'ok' && res.entry) {
           khataEntries.unshift(res.entry);
           saveKhataCache();
+          upsertLocalCustomer(customer, phone);
           renderKhataLedger();
           $('khAmount').value = '';
           $('khNote').value = '';
@@ -5126,11 +5166,95 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
   }
   if ($('expFullJsonBtn')) {
     $('expFullJsonBtn').onclick = () => {
-      const snap = { exportedAt: new Date().toISOString(), items, stockRecords, barcodeRecords, savedBills, khataEntries };
+      const snap = { exportedAt: new Date().toISOString(), items, stockRecords, barcodeRecords, savedBills, khataEntries, savedCustomers };
       triggerFileDownload(`Talha_Full_Backup_${dateStamp()}.json`, JSON.stringify(snap, null, 2), 'application/json;charset=utf-8;');
       $('backupStatusMsg').textContent = '✓ Full JSON backup downloaded!';
     };
   }
+
+  // ==========================================
+  // SAVED CUSTOMERS DIRECTORY (NAME + 10-DIGIT MOBILE AUTOCOMPLETE)
+  // ==========================================
+  const CUSTOMERS_CACHE_KEY = 'talha_customers_cache_v1';
+  let savedCustomers = [];
+  try { savedCustomers = JSON.parse(localStorage.getItem(CUSTOMERS_CACHE_KEY) || '[]') || []; } catch (e) { savedCustomers = []; }
+
+  function saveCustomersCache() {
+    try { localStorage.setItem(CUSTOMERS_CACHE_KEY, JSON.stringify(savedCustomers)); } catch (e) {}
+  }
+
+  function upsertLocalCustomer(name, phone) {
+    const cleanName = String(name || '').trim();
+    const cleanPhone = String(phone || '').replace(/[^\d]/g, '').slice(-10);
+    if (!cleanName || cleanName.toLowerCase() === 'cash customer' || cleanPhone.length !== 10) return;
+    const idx = savedCustomers.findIndex(c => c.phone === cleanPhone);
+    if (idx > -1) savedCustomers[idx].name = cleanName;
+    else savedCustomers.unshift({ phone: cleanPhone, name: cleanName });
+    saveCustomersCache();
+  }
+
+  function getMergedCustomersList() {
+    const map = new Map();
+    const add = (name, phone) => {
+      const n = String(name || '').trim();
+      const p = String(phone || '').replace(/[^\d]/g, '').slice(-10);
+      if ((!n || n.toLowerCase() === 'cash customer') && p.length !== 10) return;
+      const key = p.length === 10 ? ('p:' + p) : ('n:' + n.toLowerCase());
+      if (!map.has(key)) map.set(key, { name: n || 'Customer', phone: p.length === 10 ? p : '' });
+      else {
+        const ex = map.get(key);
+        if (n && n.toLowerCase() !== 'cash customer') ex.name = n;
+        if (p.length === 10 && !ex.phone) ex.phone = p;
+      }
+    };
+    savedCustomers.forEach(c => add(c.name, c.phone));
+    savedBills.forEach(b => add(b.customer, b.phone));
+    khataEntries.forEach(k => add(k.customer, k.phone));
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  async function loadCustomersDirectory() {
+    if (!authCreds.username || !authCreds.password) return;
+    try {
+      const res = await postInventoryAction({ action: 'getCustomers' });
+      if (res && res.status === 'success' && Array.isArray(res.customers)) {
+        savedCustomers = res.customers;
+        saveCustomersCache();
+      }
+    } catch (e) {}
+  }
+
+  function bindCustomerAutocomplete(inputEl, listEl, nameTarget, phoneTarget) {
+    if (!inputEl || !listEl || !nameTarget || !phoneTarget) return;
+    inputEl.addEventListener('input', () => {
+      const q = inputEl.value.trim().toLowerCase();
+      listEl.innerHTML = '';
+      if (!q) { listEl.classList.add('hidden'); return; }
+      const matches = getMergedCustomersList().filter(c =>
+        c.name.toLowerCase().includes(q) || (c.phone && c.phone.includes(q.replace(/\D/g, '') || q))
+      ).slice(0, 12);
+      if (!matches.length) { listEl.classList.add('hidden'); return; }
+      matches.forEach(m => {
+        const div = document.createElement('div');
+        div.className = 'autocomplete-item';
+        div.innerHTML = `<span><strong>${escapeHtml(m.name)}</strong></span><span class="ac-sub">${m.phone ? '📞 ' + escapeHtml(m.phone) : ''}</span>`;
+        div.addEventListener('mousedown', e => {
+          e.preventDefault();
+          nameTarget.value = m.name;
+          if (m.phone) phoneTarget.value = m.phone;
+          listEl.classList.add('hidden');
+        });
+        listEl.append(div);
+      });
+      listEl.classList.remove('hidden');
+    });
+    inputEl.addEventListener('blur', () => setTimeout(() => listEl.classList.add('hidden'), 180));
+  }
+
+  bindCustomerAutocomplete($('billCustName'), $('billCustSuggestions'), $('billCustName'), $('billCustPhone'));
+  bindCustomerAutocomplete($('billCustPhone'), $('billPhoneSuggestions'), $('billCustName'), $('billCustPhone'));
+  bindCustomerAutocomplete($('khCustName'), $('khCustSuggestions'), $('khCustName'), $('khPhone'));
+  bindCustomerAutocomplete($('khPhone'), $('khPhoneSuggestions'), $('khCustName'), $('khPhone'));
 })();
 </script>
 
