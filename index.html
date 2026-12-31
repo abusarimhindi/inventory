@@ -411,6 +411,30 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
 .bc-row-meta{font-size:11.5px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;line-height:1.25}
 .bc-row-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:2px}
 .bc-qty-inp{width:64px !important;padding:5px 7px !important;text-align:center;font-weight:800;font-size:13.5px !important}
+
+/* Party Khata Ledger & Backup Modal */
+.khata-kpi-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.khata-kpi{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:11px 12px;box-shadow:0 2px 8px rgba(15,23,42,0.05)}
+.khata-kpi .lbl{font-size:11px;font-weight:700;color:#64748b;text-transform:uppercase}
+.khata-kpi .val{font-size:19px;font-weight:900;margin-top:3px;color:#0f294a}
+.khata-kpi.due .val{color:#b91c1c}
+.khata-kpi.jama .val{color:#15803d}
+.khata-party-card{background:#fff;border:1.5px solid #e2e8f0;border-radius:12px;padding:12px;margin-bottom:10px;display:flex;flex-direction:column;gap:8px}
+.khata-party-card.has-due{border-color:#fca5a5;background:#fffbfb}
+.khata-party-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap}
+.khata-bal-pill{font-size:14px;font-weight:900;padding:4px 10px;border-radius:8px;white-space:nowrap}
+.khata-bal-pill.due{background:#fee2e2;color:#b91c1c}
+.khata-bal-pill.ok{background:#dcfce7;color:#166534}
+.khata-meta{font-size:12px;color:#475569;display:flex;flex-wrap:wrap;gap:10px}
+.khata-txn-list{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px;font-size:12px;display:flex;flex-direction:column;gap:6px}
+.khata-txn-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding-bottom:5px;border-bottom:1px dashed #cbd5e1}
+.khata-txn-row:last-child{border-bottom:none;padding-bottom:0}
+.btn-backup{background:#0f766e !important;color:#fff !important}
+.btn-backup:hover{background:#0d9488 !important}
+.btn-wa-remind{background:#16a34a !important;color:#fff !important}
+.backup-btn-grid{display:grid;grid-template-columns:1fr;gap:8px;margin-top:10px}
+.backup-btn-grid button{display:flex;justify-content:space-between;align-items:center;padding:11px 14px;font-size:13.5px;font-weight:700;text-align:left;border-radius:10px}
+@media(max-width:600px){.khata-kpi-grid{grid-template-columns:1fr 1fr}.khata-kpi.due{grid-column:1 / -1}}
 @media(max-width:600px){
   .stock-kpi-grid{grid-template-columns:1fr 1fr;gap:6px}
   .stock-kpi-card{padding:9px 10px}
@@ -617,6 +641,26 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
   </div>
 </div>
 
+<!-- BACKUP / EXPORT EXCEL (CSV) MODAL -->
+<div id="backupExportModal" class="modal-backdrop" style="z-index:2060">
+  <div class="modal-card" style="max-width:460px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+      <strong style="font-size:17px;color:#0f294a">📥 Backup / Export to Excel (CSV)</strong>
+      <button type="button" id="closeBackupModalBtn" class="secondary btn-sm">✕</button>
+    </div>
+    <p style="font-size:12.5px;color:#475569;margin:0 0 6px">1-click mein offline Excel / CSV backup download karein (UTF-8 supported, ₹ symbol bilkul sahi khulega):</p>
+    <div class="backup-btn-grid">
+      <button type="button" class="secondary" id="expInvCsvBtn"><span>📋 Inventory Items (Rates + Barcode)</span><span id="expInvCount" style="font-size:11.5px;opacity:0.75"></span></button>
+      <button type="button" class="secondary" id="expStockCsvBtn"><span>📦 Stock Records (Shop + Godown)</span><span id="expStkCount" style="font-size:11.5px;opacity:0.75"></span></button>
+      <button type="button" class="secondary" id="expBcCsvBtn"><span>🏷️ Barcodes List</span><span id="expBcCount" style="font-size:11.5px;opacity:0.75"></span></button>
+      <button type="button" class="secondary" id="expBillsCsvBtn"><span>🧾 Bills &amp; Estimates History</span><span id="expBillsCount" style="font-size:11.5px;opacity:0.75"></span></button>
+      <button type="button" class="secondary" id="expKhataCsvBtn"><span>📒 Party Khata Entries</span><span id="expKhataCount" style="font-size:11.5px;opacity:0.75"></span></button>
+      <button type="button" class="success" id="expFullJsonBtn"><span>🗄️ Full JSON Backup (All Data in 1 File)</span><span>↓</span></button>
+    </div>
+    <div id="backupStatusMsg" style="font-size:12.5px;font-weight:700;color:#15803d;margin-top:10px;text-align:center;min-height:18px"></div>
+  </div>
+</div>
+
 <!-- MAIN APP -->
 <div id="mainApp" class="hidden">
   <header>
@@ -639,6 +683,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
       <button type="button" class="menu-nav-btn" data-sec="sec-billing">Billing <span class="menu-badge" id="billBadgeCount">0</span></button>
       <button type="button" class="menu-nav-btn" data-sec="sec-history">Billing History <span class="menu-badge" id="histBadgeCount" style="background:#0f766e">0</span></button>
       <button type="button" class="menu-nav-btn" data-sec="sec-stock">Stock Entry <span class="menu-badge" id="stockBadgeCount" style="background:#b45309">0</span></button>
+      <button type="button" class="menu-nav-btn" data-sec="sec-khata">Party Khata <span class="menu-badge" id="khataBadgeCount" style="background:#b91c1c">0</span></button>
       <button type="button" class="menu-nav-btn hidden" id="usersTabBtn" data-sec="sec-users">Staff Users</button>
       <a class="menu-nav-btn" id="websiteAdminLinkBtn" href="https://script.google.com/macros/s/AKfycbz20ij1xCB5TqOsxfWG9TsijfYDXVrGQbYA_RTkNOUALzUfgLDLPvyMI84BE3OwO0oWXA/exec?page=admin" target="_blank" rel="noopener" style="text-decoration:none;background:linear-gradient(135deg,#facc15,#f59e0b);color:#0f172a;font-weight:800;display:inline-flex;align-items:center;gap:4px">🌐 Website Admin ↗</a>
     </div>
@@ -664,6 +709,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
           <button type="button" id="syncBtn">Sync Cloud</button>
           <button type="button" class="success" id="dashboardAddBtn">Add New Item</button>
           <button type="button" class="btn-label-print" id="openLabelsBtn">🏷️ Print Labels</button>
+          <button type="button" class="btn-backup" id="openBackupBtn">📥 Backup</button>
           <label class="filebtn secondary" for="file" style="margin:0" id="uploadBtn">Import CSV</label>
           <input id="file" type="file" accept=".csv,.txt,text/csv">
         </div>
@@ -824,7 +870,15 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
           </div>
         </div>
 
-        <div class="actions" style="margin-top:16px;justify-content:space-between">
+        <div style="margin-top:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;padding:8px 11px">
+          <label style="margin:0;display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:700;color:#0f294a;cursor:pointer">
+            <input type="checkbox" id="billAutoDeductStk" checked>
+            📦 Auto-deduct Shop stock on Save Bill
+          </label>
+          <span style="font-size:11px;color:#64748b">(Estimates par stock minus nahi hota)</span>
+        </div>
+
+        <div class="actions" style="margin-top:12px;justify-content:space-between">
           <button type="button" class="danger" id="clearBillBtn">Clear / New Bill</button>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" class="success" id="saveBillBtn" style="padding:11px 16px;font-size:14px">Save Bill</button>
@@ -1035,7 +1089,91 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
       </section>
     </div>
 
-    <!-- 6. STAFF USERS (ADMIN ONLY) -->
+    <!-- 6. PARTY KHATA (UDHAR LEDGER) -->
+    <div id="sec-khata" class="app-sec hidden">
+      <div class="khata-kpi-grid">
+        <div class="khata-kpi due">
+          <div class="lbl">Total Market Due (Baqi)</div>
+          <div class="val" id="khataTotalDue">₹0</div>
+        </div>
+        <div class="khata-kpi">
+          <div class="lbl">Parties with Due</div>
+          <div class="val" id="khataPartyCount">0</div>
+        </div>
+        <div class="khata-kpi jama">
+          <div class="lbl">Total Jama Recorded</div>
+          <div class="val" id="khataTotalJama">₹0</div>
+        </div>
+      </div>
+
+      <section class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+          <strong style="font-size:16.5px;color:#0f294a">📒 Record Payment (Jama) / Opening Udhar</strong>
+          <button type="button" class="secondary btn-sm" id="khataRefreshBtn">Refresh Khata</button>
+        </div>
+        <datalist id="khataCustomerList"></datalist>
+        <div class="formgrid">
+          <div>
+            <label for="khCustName">Customer / Party Name</label>
+            <input id="khCustName" type="text" list="khataCustomerList" placeholder="e.g. Sharma Electricals">
+          </div>
+          <div>
+            <label for="khPhone">WhatsApp Mobile (10-digit, optional)</label>
+            <input id="khPhone" type="tel" inputmode="numeric" maxlength="10" placeholder="e.g. 9876543210">
+          </div>
+        </div>
+        <div class="pricegrid">
+          <div>
+            <label for="khType">Entry Type</label>
+            <select id="khType">
+              <option value="Payment" selected>Payment Received (Jama)</option>
+              <option value="Credit">Add Udhar (Opening / Manual)</option>
+            </select>
+          </div>
+          <div>
+            <label for="khAmount">Amount (₹)</label>
+            <input id="khAmount" type="number" inputmode="decimal" min="1" step="0.01" placeholder="0">
+          </div>
+          <div>
+            <label for="khMode">Mode</label>
+            <select id="khMode">
+              <option value="Cash">Cash</option>
+              <option value="UPI">UPI / GPay / PhonePe</option>
+              <option value="Bank">Bank Transfer</option>
+              <option value="Cheque">Cheque</option>
+            </select>
+          </div>
+        </div>
+        <div class="formgrid" style="margin-top:6px">
+          <div>
+            <label for="khDate">Date</label>
+            <input id="khDate" type="date">
+          </div>
+          <div>
+            <label for="khNote">Note / Reference (optional)</label>
+            <input id="khNote" type="text" placeholder="e.g. Part payment Bill #012">
+          </div>
+        </div>
+        <div class="actions" style="margin-top:12px">
+          <button type="button" class="success" id="saveKhataBtn" style="flex:1">💾 Save Khata Entry</button>
+          <button type="button" class="secondary" id="clearKhataFormBtn">Clear</button>
+        </div>
+        <div id="khataStatusMsg" style="font-size:12.5px;font-weight:700;margin-top:8px"></div>
+      </section>
+
+      <section class="panel">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+          <input id="khataSearch" class="search" type="search" placeholder="Search party name or phone…" style="flex:1;min-width:190px;padding:9px 12px;font-size:14.5px">
+          <div class="stock-pill-row" style="margin:0">
+            <button type="button" class="stock-pill active" data-khata-filter="due">Pending Due</button>
+            <button type="button" class="stock-pill" data-khata-filter="all">All Parties</button>
+          </div>
+        </div>
+        <div id="khataPartiesList"><div class="empty">Bills &amp; Khata load ho raha hai…</div></div>
+      </section>
+    </div>
+
+    <!-- 7. STAFF USERS (ADMIN ONLY) -->
     <div id="sec-users" class="app-sec hidden">
       <section class="panel">
         <strong style="font-size:17px;display:block;margin-bottom:10px">Manage Staff Accounts, Permissions &amp; TOTP 2FA</strong>
@@ -1525,6 +1663,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
     if (canBill) loadBillsHistory();
     loadStockRecords();
     loadBarcodeRecords();
+    loadKhataEntries();
     startBackgroundPolling();
   }
 
@@ -1696,6 +1835,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
     if (secId === 'sec-billing') { refreshCurrentBillNoUI(); renderBillQuickList(); renderBillTable(); }
     if (secId === 'sec-history') { renderSavedBillsList(); loadBillsHistory(); }
     if (secId === 'sec-stock') { renderStockKPIs(); renderStockTable(); loadStockRecords(); $('stkItemName').focus(); }
+    if (secId === 'sec-khata') { renderKhataLedger(); loadKhataEntries(); }
   }
 
   document.querySelectorAll('.menu-nav-btn[data-sec]').forEach(btn => {
@@ -2503,7 +2643,8 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
       dueAmount
     };
 
-    const res = await postInventoryAction({ action: 'saveBill', bill: billRecord });
+    const shouldDeduct = $('billAutoDeductStk') ? Boolean($('billAutoDeductStk').checked) : true;
+    const res = await postInventoryAction({ action: 'saveBill', bill: billRecord, deductStock: shouldDeduct });
     if (res.status === 'ok') {
       editingBillId = billIdToUse;
       editingBillNo = billNoToUse;
@@ -2514,8 +2655,18 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
       localStorage.setItem('talha_bills_cache', JSON.stringify(savedBills));
       refreshCurrentBillNoUI();
       renderSavedBillsList();
-      $('billActionStatus').style.color = '#16834b';
-      $('billActionStatus').textContent = `✓ Bill No: ${billNoToUse} saved!`;
+      renderKhataLedger();
+
+      let msg = `✓ Bill No: ${billNoToUse} saved!`;
+      if (res.stockDeducted && res.stockDeducted.updated > 0) {
+        msg += ` 📦 ${res.stockDeducted.updated} item stock minus ho gaya.`;
+        loadStockRecords();
+      }
+      if (res.stockDeducted && res.stockDeducted.shortages && res.stockDeducted.shortages.length > 0) {
+        msg += ` ⚠️ Shortage: ${res.stockDeducted.shortages.join(', ')}`;
+      }
+      $('billActionStatus').style.color = (res.stockDeducted && res.stockDeducted.shortages && res.stockDeducted.shortages.length) ? '#b45309' : '#16834b';
+      $('billActionStatus').textContent = msg;
     } else {
       alert(res.message || 'Could not save bill.');
     }
@@ -2730,6 +2881,11 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
       localStorage.setItem('talha_bills_cache', JSON.stringify(savedBills));
       refreshCurrentBillNoUI();
       renderSavedBillsList();
+      renderKhataLedger();
+      if (res.stockRestored && res.stockRestored.restoredCount > 0) {
+        loadStockRecords();
+        showBcToast(`✓ Bill deleted & ${res.stockRestored.restoredCount} item stock restored!`);
+      }
     } catch (e) {
       alert('Network error while deleting bill.');
     }
@@ -4625,6 +4781,354 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
       win.document.open();
       win.document.write(html);
       win.document.close();
+    };
+  }
+
+  // ==========================================
+  // FEATURE #1: PERSIST AUTO-DEDUCT STOCK TOGGLE
+  // ==========================================
+  const AUTO_DEDUCT_KEY = 'talha_auto_deduct_stk_v1';
+  if ($('billAutoDeductStk')) {
+    const savedPref = localStorage.getItem(AUTO_DEDUCT_KEY);
+    if (savedPref !== null) $('billAutoDeductStk').checked = savedPref === '1';
+    $('billAutoDeductStk').addEventListener('change', () => {
+      localStorage.setItem(AUTO_DEDUCT_KEY, $('billAutoDeductStk').checked ? '1' : '0');
+    });
+  }
+
+  // ==========================================
+  // FEATURE #2: PARTY / CUSTOMER UDHAR (KHATA) LEDGER
+  // ==========================================
+  const KHATA_CACHE_KEY = 'talha_khata_cache_v1';
+  let khataEntries = [];
+  let activeKhataFilter = 'due';
+  try { khataEntries = JSON.parse(localStorage.getItem(KHATA_CACHE_KEY) || '[]') || []; } catch (e) { khataEntries = []; }
+  if ($('khDate')) $('khDate').value = new Date().toISOString().slice(0, 10);
+
+  function saveKhataCache() {
+    try { localStorage.setItem(KHATA_CACHE_KEY, JSON.stringify(khataEntries)); } catch (e) {}
+  }
+
+  async function loadKhataEntries() {
+    if (!authCreds.username || !authCreds.password) return;
+    try {
+      const res = await postInventoryAction({ action: 'getKhataPayments' });
+      if (res && res.status === 'success' && Array.isArray(res.entries)) {
+        khataEntries = res.entries;
+        saveKhataCache();
+        renderKhataLedger();
+      }
+    } catch (e) {}
+  }
+
+  function buildKhataPartiesMap() {
+    const map = new Map();
+    const ensureParty = rawName => {
+      const clean = String(rawName || '').trim();
+      if (!clean || clean.toLowerCase() === 'cash customer') return null;
+      const key = clean.toLowerCase();
+      if (!map.has(key)) {
+        map.set(key, { key, name: clean, phone: '', billDue: 0, manualCredit: 0, payments: 0, bills: [], txns: [], lastBillRef: '' });
+      }
+      return map.get(key);
+    };
+
+    savedBills.forEach(b => {
+      const isEst = /^EST_/i.test(String(b.billId || '')) || /^EST-/i.test(String(b.billNo || ''));
+      if (isEst) return;
+      const due = Math.max(0, Number(b.dueAmount) || 0);
+      if (due <= 0.009) return;
+      const p = ensureParty(b.customer);
+      if (!p) return;
+      p.billDue += due;
+      p.bills.push(b);
+      if (!p.lastBillRef) p.lastBillRef = `Bill #${b.billNo}`;
+    });
+
+    khataEntries.forEach(e => {
+      const p = ensureParty(e.customer);
+      if (!p) return;
+      const amt = Math.max(0, Number(e.amount) || 0);
+      if (e.phone && !p.phone) p.phone = String(e.phone).replace(/[^\d]/g, '').slice(-10);
+      if (e.type === 'Credit') p.manualCredit += amt;
+      else p.payments += amt;
+      p.txns.push(e);
+    });
+
+    return Array.from(map.values()).map(p => {
+      p.balance = +(p.billDue + p.manualCredit - p.payments).toFixed(2);
+      return p;
+    }).sort((a, b) => b.balance - a.balance || a.name.localeCompare(b.name));
+  }
+
+  function renderKhataLedger() {
+    const parties = buildKhataPartiesMap();
+    const totalDue = parties.reduce((s, p) => s + (p.balance > 0.01 ? p.balance : 0), 0);
+    const dueCount = parties.filter(p => p.balance > 0.01).length;
+    const totalJama = khataEntries.filter(e => e.type !== 'Credit').reduce((s, e) => s + (Number(e.amount) || 0), 0);
+
+    if ($('khataTotalDue')) $('khataTotalDue').textContent = '₹' + Math.round(totalDue).toLocaleString('en-IN');
+    if ($('khataPartyCount')) $('khataPartyCount').textContent = dueCount;
+    if ($('khataTotalJama')) $('khataTotalJama').textContent = '₹' + Math.round(totalJama).toLocaleString('en-IN');
+    if ($('khataBadgeCount')) $('khataBadgeCount').textContent = dueCount;
+
+    const dl = $('khataCustomerList');
+    if (dl) {
+      dl.innerHTML = parties.map(p => `<option value="${escapeHtml(p.name)}"></option>`).join('');
+    }
+
+    const listEl = $('khataPartiesList');
+    if (!listEl) return;
+    const q = ($('khataSearch') && $('khataSearch').value || '').trim().toLowerCase();
+    const filtered = parties.filter(p => {
+      if (activeKhataFilter === 'due' && p.balance <= 0.01) return false;
+      if (q && !p.name.toLowerCase().includes(q) && !(p.phone || '').includes(q)) return false;
+      return true;
+    });
+
+    if (!filtered.length) {
+      listEl.innerHTML = `<div class="empty">${activeKhataFilter === 'due' ? '🎉 Koi pending due nahi hai!' : 'Koi party record nahi mila.'}</div>`;
+      return;
+    }
+
+    listEl.innerHTML = '';
+    filtered.forEach(p => {
+      const card = document.createElement('div');
+      card.className = 'khata-party-card' + (p.balance > 0.01 ? ' has-due' : '');
+      const balLabel = p.balance > 0.01
+        ? `Due: ₹${p.balance.toLocaleString('en-IN')}`
+        : (p.balance < -0.01 ? `Advance: ₹${Math.abs(p.balance).toLocaleString('en-IN')}` : 'Settled ✓');
+
+      card.innerHTML = `
+        <div class="khata-party-head">
+          <div>
+            <div style="font-size:15.5px;font-weight:800;color:#0f172a">${escapeHtml(p.name)}</div>
+            ${p.phone ? `<div style="font-size:12px;color:#0369a1;font-weight:700">📞 ${escapeHtml(p.phone)}</div>` : '<div style="font-size:11.5px;color:#94a3b8">No mobile saved</div>'}
+          </div>
+          <span class="khata-bal-pill ${p.balance > 0.01 ? 'due' : 'ok'}">${balLabel}</span>
+        </div>
+        <div class="khata-meta">
+          <span>Bill Due: <strong>₹${p.billDue.toLocaleString('en-IN')}</strong></span>
+          ${p.manualCredit > 0 ? `<span>Old Udhar: <strong>₹${p.manualCredit.toLocaleString('en-IN')}</strong></span>` : ''}
+          <span style="color:#15803d">Jama: <strong>₹${p.payments.toLocaleString('en-IN')}</strong></span>
+        </div>
+        <div class="actions" style="margin-top:2px">
+          <button type="button" class="success btn-sm kh-pay-btn">+ Receive Payment</button>
+          ${p.balance > 0.01 ? `<button type="button" class="btn-wa-remind btn-sm kh-wa-btn">💬 WhatsApp Reminder</button>` : ''}
+          ${(p.txns.length || p.bills.length) ? `<button type="button" class="secondary btn-sm kh-hist-btn">History (${p.txns.length + p.bills.length})</button>` : ''}
+        </div>
+        <div class="khata-txn-list hidden"></div>
+      `;
+
+      card.querySelector('.kh-pay-btn').onclick = () => {
+        $('khCustName').value = p.name;
+        $('khPhone').value = p.phone || '';
+        $('khType').value = 'Payment';
+        $('khAmount').value = p.balance > 0 ? p.balance : '';
+        $('khNote').value = p.lastBillRef ? `Payment against ${p.lastBillRef}` : '';
+        $('khAmount').focus();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      };
+
+      const waBtn = card.querySelector('.kh-wa-btn');
+      if (waBtn) {
+        waBtn.onclick = () => {
+          let phone = (p.phone || '').replace(/[^\d]/g, '').slice(-10);
+          if (phone.length !== 10) {
+            const entered = prompt(`${p.name} ka 10-digit WhatsApp mobile number enter karein:`);
+            if (!entered) return;
+            phone = entered.replace(/[^\d]/g, '').slice(-10);
+            if (phone.length !== 10) { alert('Valid 10-digit mobile number daalein.'); return; }
+          }
+          const msg =
+            `Assalamualaikum / Namaste ${p.name} ji,\n\n` +
+            `Gentle payment reminder from *Talha Industrial & Corporate Solutions* (Kolkata):\n` +
+            `Aapka pending balance *₹${p.balance.toLocaleString('en-IN')}* hai` +
+            `${p.lastBillRef ? ` (ref: ${p.lastBillRef})` : ''}.\n\n` +
+            `Please jab suvidha ho clear kar dein (Cash / UPI).\n` +
+            `Contact: 7980167138 / 9804806515 | Landline: 033 2489 6515\nShukriya!`;
+          window.open(`https://wa.me/91${phone}?text=${encodeURIComponent(msg)}`, '_blank');
+        };
+      }
+
+      const histBtn = card.querySelector('.kh-hist-btn');
+      const txnBox = card.querySelector('.khata-txn-list');
+      if (histBtn && txnBox) {
+        histBtn.onclick = () => {
+          if (!txnBox.classList.contains('hidden')) { txnBox.classList.add('hidden'); return; }
+          txnBox.innerHTML = '';
+          p.bills.forEach(b => {
+            const r = document.createElement('div');
+            r.className = 'khata-txn-row';
+            r.innerHTML = `<span><strong>Bill #${escapeHtml(b.billNo)}</strong> (${escapeHtml(b.date)})</span><span style="color:#b91c1c;font-weight:800">Due ₹${Number(b.dueAmount).toLocaleString('en-IN')}</span>`;
+            txnBox.append(r);
+          });
+          p.txns.forEach(t => {
+            const r = document.createElement('div');
+            r.className = 'khata-txn-row';
+            const isCred = t.type === 'Credit';
+            r.innerHTML = `
+              <span><strong>${isCred ? 'Udhar' : 'Jama'}</strong> (${escapeHtml(t.date)} • ${escapeHtml(t.mode || 'Cash')})${t.note ? `<br><small style="color:#64748b">${escapeHtml(t.note)}</small>` : ''}</span>
+              <span style="display:flex;align-items:center;gap:6px">
+                <strong style="color:${isCred ? '#b91c1c' : '#15803d'}">${isCred ? '+' : '-'}₹${Number(t.amount).toLocaleString('en-IN')}</strong>
+                <button type="button" class="secondary btn-sm kh-del-btn" style="padding:2px 6px;font-size:11px">✕</button>
+              </span>`;
+            r.querySelector('.kh-del-btn').onclick = async () => {
+              if (!confirm('Is Khata entry ko delete karein?')) return;
+              const dr = await postInventoryAction({ action: 'deleteKhataEntry', id: t.id });
+              if (dr && dr.status === 'ok') {
+                khataEntries = khataEntries.filter(x => x.id !== t.id);
+                saveKhataCache();
+                renderKhataLedger();
+              } else {
+                alert((dr && dr.message) || 'Delete failed.');
+              }
+            };
+            txnBox.append(r);
+          });
+          txnBox.classList.remove('hidden');
+        };
+      }
+      listEl.append(card);
+    });
+  }
+
+  if ($('saveKhataBtn')) {
+    $('saveKhataBtn').onclick = async () => {
+      const customer = $('khCustName').value.trim();
+      const phone = $('khPhone').value.replace(/[^\d]/g, '').slice(-10);
+      const type = $('khType').value;
+      const amount = parseFloat($('khAmount').value);
+      const mode = $('khMode').value;
+      const date = $('khDate').value || new Date().toISOString().slice(0, 10);
+      const note = $('khNote').value.trim();
+      const st = $('khataStatusMsg');
+      if (!customer || isNaN(amount) || amount <= 0) {
+        if (st) { st.style.color = '#dc2626'; st.textContent = 'Valid Customer Name aur Amount daalein.'; }
+        return;
+      }
+      $('saveKhataBtn').disabled = true;
+      try {
+        const res = await postInventoryAction({
+          action: 'saveKhataEntry',
+          entry: { customer, phone, type, amount, mode, date, note }
+        });
+        if (res && res.status === 'ok' && res.entry) {
+          khataEntries.unshift(res.entry);
+          saveKhataCache();
+          renderKhataLedger();
+          $('khAmount').value = '';
+          $('khNote').value = '';
+          if (st) { st.style.color = '#15803d'; st.textContent = `✓ Saved: ${type === 'Credit' ? 'Udhar' : 'Jama'} ₹${amount.toLocaleString('en-IN')} (${customer})`; }
+        } else {
+          if (st) { st.style.color = '#dc2626'; st.textContent = (res && res.message) || 'Could not save entry.'; }
+        }
+      } catch (e) {
+        if (st) { st.style.color = '#dc2626'; st.textContent = 'Network error.'; }
+      } finally {
+        $('saveKhataBtn').disabled = false;
+      }
+    };
+  }
+  if ($('clearKhataFormBtn')) {
+    $('clearKhataFormBtn').onclick = () => {
+      $('khCustName').value = ''; $('khPhone').value = ''; $('khAmount').value = ''; $('khNote').value = '';
+      if ($('khataStatusMsg')) $('khataStatusMsg').textContent = '';
+    };
+  }
+  if ($('khataRefreshBtn')) $('khataRefreshBtn').onclick = () => { loadBillsHistory(); loadKhataEntries(); };
+  if ($('khataSearch')) $('khataSearch').addEventListener('input', renderKhataLedger);
+  document.querySelectorAll('.stock-pill[data-khata-filter]').forEach(p => {
+    p.onclick = () => {
+      document.querySelectorAll('.stock-pill[data-khata-filter]').forEach(x => x.classList.remove('active'));
+      p.classList.add('active');
+      activeKhataFilter = p.getAttribute('data-khata-filter');
+      renderKhataLedger();
+    };
+  });
+
+  // ==========================================
+  // FEATURE #9: 1-CLICK EXCEL / CSV & FULL JSON BACKUP
+  // ==========================================
+  function csvCell(v) {
+    const s = String(v === undefined || v === null ? '' : v).replace(/\r?\n/g, ' ');
+    return '"' + s.replace(/"/g, '""') + '"';
+  }
+  function triggerFileDownload(filename, content, mime) {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  function dateStamp() { return new Date().toISOString().slice(0, 10); }
+
+  if ($('openBackupBtn')) {
+    $('openBackupBtn').onclick = () => {
+      if ($('expInvCount')) $('expInvCount').textContent = `${items.length} rows`;
+      if ($('expStkCount')) $('expStkCount').textContent = `${stockRecords.length} rows`;
+      if ($('expBcCount')) $('expBcCount').textContent = `${barcodeRecords.length} rows`;
+      if ($('expBillsCount')) $('expBillsCount').textContent = `${savedBills.length} rows`;
+      if ($('expKhataCount')) $('expKhataCount').textContent = `${khataEntries.length} rows`;
+      if ($('backupStatusMsg')) $('backupStatusMsg').textContent = '';
+      if ($('backupExportModal')) $('backupExportModal').classList.add('open');
+    };
+  }
+  if ($('closeBackupModalBtn')) {
+    $('closeBackupModalBtn').onclick = () => { if ($('backupExportModal')) $('backupExportModal').classList.remove('open'); };
+  }
+  if ($('expInvCsvBtn')) {
+    $('expInvCsvBtn').onclick = () => {
+      const rows = [['ID', 'Item Name', 'Brand', 'Barcode', 'Buy Price', 'Margin %', 'Sell Price'].map(csvCell).join(',')];
+      items.forEach(it => rows.push([it.id, it.name, it.brand || '', findBarcodeForItem(it.id, it.name, it.brand), it.buy, it.margin, it.sell].map(csvCell).join(',')));
+      triggerFileDownload(`Talha_Inventory_${dateStamp()}.csv`, '\uFEFF' + rows.join('\r\n'), 'text/csv;charset=utf-8;');
+      $('backupStatusMsg').textContent = `✓ Downloaded ${items.length} inventory items!`;
+    };
+  }
+  if ($('expStockCsvBtn')) {
+    $('expStockCsvBtn').onclick = () => {
+      const rows = [['Item ID', 'Item Name', 'Brand', 'In Shop', 'In Godown', 'Total Stock', 'Min Alert', 'Last Updated', 'Updated By'].map(csvCell).join(',')];
+      stockRecords.forEach(r => rows.push([r.id, r.name, r.brand || '', r.inShop, r.inGodown, (Number(r.inShop) || 0) + (Number(r.inGodown) || 0), r.minLevel, r.lastUpdated || '', r.updatedBy || ''].map(csvCell).join(',')));
+      triggerFileDownload(`Talha_Stock_${dateStamp()}.csv`, '\uFEFF' + rows.join('\r\n'), 'text/csv;charset=utf-8;');
+      $('backupStatusMsg').textContent = `✓ Downloaded ${stockRecords.length} stock records!`;
+    };
+  }
+  if ($('expBcCsvBtn')) {
+    $('expBcCsvBtn').onclick = () => {
+      const rows = [['Item ID', 'Item Name', 'Brand', 'Barcode', 'Updated At'].map(csvCell).join(',')];
+      barcodeRecords.forEach(b => rows.push([b.id, b.item, b.brand || '', "'" + b.barcode, b.updatedAt || ''].map(csvCell).join(',')));
+      triggerFileDownload(`Talha_Barcodes_${dateStamp()}.csv`, '\uFEFF' + rows.join('\r\n'), 'text/csv;charset=utf-8;');
+      $('backupStatusMsg').textContent = `✓ Downloaded ${barcodeRecords.length} barcodes!`;
+    };
+  }
+  if ($('expBillsCsvBtn')) {
+    $('expBillsCsvBtn').onclick = () => {
+      const rows = [['Bill No', 'Date', 'Customer', 'Sub Total', 'Adjustment', 'Grand Total', 'Advance', 'Due Amount', 'Items'].map(csvCell).join(',')];
+      savedBills.forEach(b => {
+        const itemsStr = (b.items || []).map(i => `${i.name} x${i.qty} @${i.rate}`).join('; ');
+        rows.push([b.billNo, b.date, b.customer, b.subTotal || b.grandTotal, b.adjustmentAmount || 0, b.grandTotal, b.advance || 0, b.dueAmount || 0, itemsStr].map(csvCell).join(','));
+      });
+      triggerFileDownload(`Talha_Bills_${dateStamp()}.csv`, '\uFEFF' + rows.join('\r\n'), 'text/csv;charset=utf-8;');
+      $('backupStatusMsg').textContent = `✓ Downloaded ${savedBills.length} bills & estimates!`;
+    };
+  }
+  if ($('expKhataCsvBtn')) {
+    $('expKhataCsvBtn').onclick = () => {
+      const rows = [['ID', 'Date', 'Customer', 'Phone', 'Type', 'Amount', 'Mode', 'Note', 'Recorded By'].map(csvCell).join(',')];
+      khataEntries.forEach(k => rows.push([k.id, k.date, k.customer, k.phone || '', k.type || 'Payment', k.amount, k.mode || '', k.note || '', k.recordedBy || ''].map(csvCell).join(',')));
+      triggerFileDownload(`Talha_Khata_${dateStamp()}.csv`, '\uFEFF' + rows.join('\r\n'), 'text/csv;charset=utf-8;');
+      $('backupStatusMsg').textContent = `✓ Downloaded ${khataEntries.length} khata entries!`;
+    };
+  }
+  if ($('expFullJsonBtn')) {
+    $('expFullJsonBtn').onclick = () => {
+      const snap = { exportedAt: new Date().toISOString(), items, stockRecords, barcodeRecords, savedBills, khataEntries };
+      triggerFileDownload(`Talha_Full_Backup_${dateStamp()}.json`, JSON.stringify(snap, null, 2), 'application/json;charset=utf-8;');
+      $('backupStatusMsg').textContent = '✓ Full JSON backup downloaded!';
     };
   }
 })();
