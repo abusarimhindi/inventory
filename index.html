@@ -2905,7 +2905,6 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
       }
       savedBills = savedBills.filter(x => String(x.billId || x.billNo) !== String(uid));
       localStorage.setItem('talha_bills_cache', JSON.stringify(savedBills));
-      upsertLocalCustomer(cust, custPhone);
       refreshCurrentBillNoUI();
       renderSavedBillsList();
       renderKhataLedger();
