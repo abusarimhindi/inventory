@@ -9,6 +9,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="apple-touch-icon" href="./icon.png">
 <title>Item Rate Finder &amp; Billing</title>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
 <style>
 :root{font-family:Segoe UI,Roboto,Arial,sans-serif;color:#18212f;background:#f4f6f8}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -353,6 +354,42 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
 .btn-pdf{background:#7c3aed !important;color:#fff !important}
 .btn-jpg{background:#0284c7 !important;color:#fff !important}
 .new-item-notice{background:#fef9c3;border:1px solid #fde047;color:#854d0e;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;margin-top:8px}
+
+/* Dual Barcode Scanner (Phone Camera + USB/BT Scanner) */
+.search-box-wrap.has-scan .search,
+.search-box-wrap.has-scan .voice-input-field{padding-right:86px !important}
+.btn-scan-cam{
+  position:absolute;
+  right:44px;
+  top:50%;
+  transform:translateY(-50%);
+  width:34px;
+  height:34px;
+  min-height:34px;
+  padding:0;
+  border-radius:8px;
+  background:#ecfdf5;
+  color:#047857;
+  border:1px solid #a7f3d0;
+  font-size:16px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  cursor:pointer;
+  transition:0.18s;
+}
+.btn-scan-cam:hover{background:#d1fae5}
+.btn-scan-cam.inline-only{right:6px}
+.inv-barcode-chip{background:#f0fdf4;color:#166534;border:1px solid #bbf7d0;font-size:11px;font-weight:700;padding:2px 7px;border-radius:5px;display:inline-flex;align-items:center;gap:3px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.bc-scanner-mount{width:100%;max-width:360px;min-height:240px;margin:8px auto 0;border-radius:12px;overflow:hidden;background:#0f172a;position:relative;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:13px}
+.bc-scanner-mount video{width:100%;height:auto;display:block;object-fit:cover;max-height:320px}
+.bc-reticle{position:absolute;inset:18% 12%;border:2.5px solid #22c55e;border-radius:12px;box-shadow:0 0 0 999px rgba(15,23,42,0.42);pointer-events:none}
+.bc-reticle::after{content:'';position:absolute;left:8%;right:8%;top:50%;height:2px;background:#ef4444;box-shadow:0 0 8px #ef4444;animation:bcLaser 1.6s ease-in-out infinite}
+@keyframes bcLaser{0%,100%{transform:translateY(-28px)}50%{transform:translateY(28px)}}
+#bcToast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%) translateY(16px);background:#0f172a;color:#f8fafc;border:1.5px solid #22c55e;padding:10px 16px;border-radius:12px;font-size:13px;font-weight:700;z-index:2200;box-shadow:0 12px 28px rgba(15,23,42,0.35);opacity:0;pointer-events:none;transition:opacity 0.2s,transform 0.2s;max-width:92vw;text-align:center}
+#bcToast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+#bcToast.warn{border-color:#f59e0b;color:#fef3c7}
+#bcToast.err{border-color:#ef4444;color:#fee2e2}
 @media(max-width:600px){
   .stock-kpi-grid{grid-template-columns:1fr 1fr;gap:6px}
   .stock-kpi-card{padding:9px 10px}
@@ -429,6 +466,33 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
   </div>
 </div>
 
+<!-- PHONE CAMERA BARCODE SCANNER MODAL -->
+<div id="barcodeCamModal" class="modal-backdrop" style="z-index:2100">
+  <div class="modal-card" style="max-width:410px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+      <strong id="bcModalTitle" style="font-size:16px;color:#0f294a">📷 Scan Barcode</strong>
+      <button type="button" id="closeBcModalBtn" class="secondary btn-sm">✕</button>
+    </div>
+    <div id="bcModalHint" style="font-size:12px;color:#475569;margin-bottom:6px">Rear camera ko barcode ke saamne rakhein — auto scan ho jayega.</div>
+    <div id="bcScannerMount" class="bc-scanner-mount">
+      <video id="bcNativeVideo" playsinline muted class="hidden"></video>
+      <div id="bcNativeReticle" class="bc-reticle hidden"></div>
+      <div id="bcFallbackMount" style="width:100%"></div>
+      <div id="bcLoadingTxt">Starting camera...</div>
+    </div>
+    <div id="bcModalStatus" style="font-size:12.5px;font-weight:700;color:#047857;margin-top:8px;min-height:18px;text-align:center"></div>
+    <div style="display:flex;gap:6px;margin-top:10px;align-items:center">
+      <input id="bcManualInput" type="text" placeholder="Ya barcode type / USB scan karein..." style="flex:1;padding:9px 10px;font-size:14px">
+      <button type="button" id="bcManualUseBtn" class="success btn-sm" style="white-space:nowrap">Use</button>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button type="button" id="bcContinuousBtn" class="secondary btn-sm hidden" style="flex:1">🔁 Continuous: OFF</button>
+      <button type="button" id="stopBcModalBtn" class="danger btn-sm" style="flex:1">Stop / Close</button>
+    </div>
+  </div>
+</div>
+<div id="bcToast"></div>
+
 <!-- MAIN APP -->
 <div id="mainApp" class="hidden">
   <header>
@@ -467,8 +531,9 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
     <!-- 1. ITEMS SEARCH -->
     <div id="sec-search" class="app-sec">
       <section class="panel search-panel">
-        <div class="search-box-wrap">
-          <input id="search" class="search" type="search" placeholder="Search item or brand (or tap mic)…" autofocus>
+        <div class="search-box-wrap has-scan">
+          <input id="search" class="search" type="search" placeholder="Search item, brand or scan barcode…" autofocus>
+          <button type="button" id="scanSearchBtn" class="btn-scan-cam" title="Scan Barcode (Phone Camera)" aria-label="Scan Barcode">📷</button>
           <button type="button" id="voiceSearchBtn" class="btn-voice-mic" title="Search by Voice" aria-label="Search by Voice">🎤</button>
         </div>
         <div class="search-actions-row">
@@ -533,6 +598,14 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
           </div>
         </div>
 
+        <div style="margin-top:8px">
+          <label for="barcode">Barcode (Optional — USB scanner ya phone camera se scan karein)</label>
+          <div class="search-box-wrap">
+            <input id="barcode" type="text" autocomplete="off" placeholder="e.g. 8901234567890" style="padding-right:46px">
+            <button type="button" id="addBarcodeScanBtn" class="btn-scan-cam inline-only" title="Scan Barcode with Camera" aria-label="Scan Barcode">📷</button>
+          </div>
+        </div>
+
         <div class="actions" style="margin-top:16px">
           <button type="button" class="success" id="save" style="flex:1">Save Item</button>
         </div>
@@ -561,8 +634,9 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
           <strong style="font-size:17px">1. Select Product from Inventory</strong>
           <span style="background:#e0f2fe;color:#0369a1;padding:4px 10px;border-radius:6px;font-size:13px;font-weight:700" id="currentBillNoBadge">Bill No: 001</span>
         </div>
-        <div class="search-box-wrap" style="margin-top:10px">
-          <input id="billSearch" class="search" type="search" placeholder="Type or speak product name..." style="font-size:16px;padding:11px 44px 11px 12px">
+        <div class="search-box-wrap has-scan" style="margin-top:10px">
+          <input id="billSearch" class="search" type="search" placeholder="Type, speak or scan barcode to add…" style="font-size:16px;padding:11px 86px 11px 12px">
+          <button type="button" id="billScanBtn" class="btn-scan-cam" title="Scan Barcode to Auto-Add to Bill" aria-label="Scan Barcode to Bill">📷</button>
           <button type="button" id="billVoiceSearchBtn" class="btn-voice-mic" title="Search Bill Item by Voice" aria-label="Search Bill Item by Voice">🎤</button>
         </div>
         <div id="billQuickList" class="quick-pick-list"></div>
@@ -716,8 +790,9 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
 
         <div class="autocomplete-wrap">
           <label for="stkItemName" style="margin-top:4px">Item Name (type any word to search inventory, or type a new item)</label>
-          <div class="search-box-wrap">
-            <input id="stkItemName" class="voice-input-field" type="text" autocomplete="off" placeholder="Type any word (e.g. mcb, anchor, 9w, wire)...">
+          <div class="search-box-wrap has-scan">
+            <input id="stkItemName" class="voice-input-field" type="text" autocomplete="off" placeholder="Type, speak or scan barcode…">
+            <button type="button" id="stkScanBtn" class="btn-scan-cam" title="Scan Barcode for Stock Entry" aria-label="Scan Barcode for Stock">📷</button>
             <button type="button" id="stkVoiceBtn" class="btn-voice-mic" title="Speak Item Name" aria-label="Speak Item Name">🎤</button>
           </div>
           <div id="stkSuggestions" class="autocomplete-list hidden"></div>
@@ -1324,6 +1399,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
     render();
     if (canBill) loadBillsHistory();
     loadStockRecords();
+    loadBarcodeRecords();
     startBackgroundPolling();
   }
 
@@ -1633,10 +1709,15 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
         items.push(newItem);
         if (lastKnownItemsMap) lastKnownItemsMap.set(newItem.id, newItem);
         localStorage.setItem('talha_inv_cache', JSON.stringify(items));
+        const bcVal = $('barcode') ? $('barcode').value.trim() : '';
+        if (bcVal) {
+          saveBarcodeRecord({ id: newItem.id, item: name, brand, barcode: bcVal }).catch(() => {});
+        }
         triggerLiveAlert(`${getActorLabel()} added a new item ${formatItemWithBrand(name, brand)} worth price ₹${sell.toLocaleString('en-IN')}.`, `LOCAL_ADD_${newItem.id}`);
         $('addStatus').style.color = '#16834b';
-        $('addStatus').textContent = `✓ Added "${name}" successfully!`;
+        $('addStatus').textContent = `✓ Added "${name}"${bcVal ? ' (Barcode saved)' : ''} successfully!`;
         $('item').value = ''; $('brand').value = ''; $('buy').value = ''; $('sell').value = ''; $('margin').value = '';
+        if ($('barcode')) $('barcode').value = '';
         render();
       } else {
         alert(data.message || 'Could not save item.');
@@ -1649,10 +1730,14 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
   };
 
   function filterItemsByQuery(query) {
-    const terms = String(query || '').toLowerCase().split(/[\s\-]+/).map(t => t.replace(/[^a-z0-9]/g, '')).filter(Boolean);
+    const rawQ = String(query || '').trim();
+    const rawLow = rawQ.toLowerCase();
+    const terms = rawLow.split(/[\s\-]+/).map(t => t.replace(/[^a-z0-9]/g, '')).filter(Boolean);
     return items.filter(x => {
       if (!terms.length) return true;
-      const hay = (x.name + ' ' + (x.brand || '')).toLowerCase().replace(/[^a-z0-9]/g, '');
+      const bc = findBarcodeForItem(x.id, x.name, x.brand);
+      if (bc && bc.toLowerCase() === rawLow) return true;
+      const hay = (x.name + ' ' + (x.brand || '') + ' ' + (bc || '')).toLowerCase().replace(/[^a-z0-9]/g, '');
       return terms.every(t => hay.includes(t));
     }).sort((a, b) => a.name.localeCompare(b.name));
   }
@@ -1750,12 +1835,20 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
         const curShop = curStk ? Math.max(0, Number(curStk.inShop) || 0) : 0;
         const curGodown = curStk ? Math.max(0, Number(curStk.inGodown) || 0) : 0;
         const curMin = curStk ? getStockMinLevel(curStk) : 5;
+        const curBc = findBarcodeForItem(x.id, x.name, x.brand);
         itemWrapper.innerHTML = `
           <div style="display:flex;flex-direction:column;gap:8px;padding:4px 0">
             <div style="font-weight:700;font-size:15px;color:#1e293b">Editing Item <span style="font-size:11.5px;color:#d97706;font-weight:600">(Auto-sync paused until you Save or Cancel)</span></div>
             <div class="formgrid">
               <div><label style="margin:4px 0 2px;font-size:12px">Item Name</label><input type="text" class="edit-name" value="${escapeHtml(x.name)}"></div>
               <div><label style="margin:4px 0 2px;font-size:12px">Brand Name</label><input type="text" class="edit-brand" value="${escapeHtml(x.brand || '')}"></div>
+            </div>
+            <div>
+              <label style="margin:4px 0 2px;font-size:12px">🏷️ Barcode (Optional — Scan ya Type)</label>
+              <div class="search-box-wrap">
+                <input type="text" class="edit-barcode" value="${escapeHtml(curBc)}" placeholder="Scan or type barcode…" style="padding-right:46px">
+                <button type="button" class="btn-scan-cam inline-only edit-barcode-scan-btn" title="Scan Barcode">📷</button>
+              </div>
             </div>
             <div class="pricegrid">
               <div><label style="margin:4px 0 2px;font-size:12px">Purchase Price (₹)</label><input type="number" inputmode="decimal" step="0.01" class="edit-buy" value="${x.buy}"></div>
@@ -1780,6 +1873,21 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
         const stkShopInp = itemWrapper.querySelector('.edit-stk-shop');
         const stkGodownInp = itemWrapper.querySelector('.edit-stk-godown');
         const stkMinInp = itemWrapper.querySelector('.edit-stk-min');
+        const bcEditInp = itemWrapper.querySelector('.edit-barcode');
+        const bcEditScanBtn = itemWrapper.querySelector('.edit-barcode-scan-btn');
+        if (bcEditScanBtn && bcEditInp) {
+          bcEditScanBtn.onclick = () => {
+            openBarcodeScanner({
+              title: '📷 Scan Barcode for Item',
+              onScan: code => {
+                bcEditInp.value = code;
+                playScanBeep(true);
+                showBcToast(`✓ Barcode set: ${code}`);
+                return true;
+              }
+            });
+          };
+        }
 
         buyInp.addEventListener('input', () => {
           const b = parseFloat(buyInp.value) || 0;
@@ -1819,6 +1927,16 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
               if (idx > -1) items[idx] = updatedItem;
               if (lastKnownItemsMap) lastKnownItemsMap.set(updatedItem.id, updatedItem);
               localStorage.setItem('talha_inv_cache', JSON.stringify(items));
+
+              const newBc = bcEditInp ? bcEditInp.value.trim() : curBc;
+              if (newBc !== curBc) {
+                try {
+                  const bcRes = await saveBarcodeRecord({ id: x.id, item: name, brand, barcode: newBc });
+                  if (bcRes && bcRes.status === 'error') {
+                    alert(bcRes.message || 'Barcode save nahi ho saka.');
+                  }
+                } catch (bce) {}
+              }
 
               // Also save stock record if edited or already tracked
               const newShop = Math.max(0, Math.floor(Number(stkShopInp.value) || 0));
@@ -1879,20 +1997,26 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
       }
 
       const stkRec = findStockRecordByNameOrId(x.id, x.name);
+      const itemBc = findBarcodeForItem(x.id, x.name, x.brand);
       const stkLine = document.createElement('div');
       stkLine.className = 'inv-stock-line';
+      let stkHtml = '';
       if (stkRec) {
         const sh = Math.max(0, Number(stkRec.inShop) || 0);
         const gd = Math.max(0, Number(stkRec.inGodown) || 0);
         const tot = sh + gd;
         const want = isStockWanting(stkRec);
-        stkLine.innerHTML =
+        stkHtml =
           `<span class="inv-stk-chip shop">Shop: ${sh}</span>` +
           `<span class="inv-stk-chip godown">Godown: ${gd}</span>` +
           `<span class="inv-stk-chip ${want ? 'short' : 'tot'}">Total: ${tot}${want ? ' (Short)' : ''}</span>`;
       } else {
-        stkLine.innerHTML = `<span class="inv-stk-chip" style="background:#f1f5f9;color:#64748b">Stock: Not set (tap Edit)</span>`;
+        stkHtml = `<span class="inv-stk-chip" style="background:#f1f5f9;color:#64748b">Stock: Not set (tap Edit)</span>`;
       }
+      if (itemBc) {
+        stkHtml += `<span class="inv-barcode-chip" title="Saved Barcode">🏷️ ${escapeHtml(itemBc)}</span>`;
+      }
+      stkLine.innerHTML = stkHtml;
       left.append(stkLine);
 
       const right = document.createElement('div');
@@ -2009,6 +2133,7 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
         renderBillQuickList();
         $('syncTimeLabel').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
         if (!isSilentBackground) {
+          loadBarcodeRecords();
           $('syncStatus').style.color = '#16834b';
           $('syncStatus').textContent = `✓ Synced ${items.length} items!`;
         }
@@ -3545,6 +3670,374 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
       document.body.removeChild(a);
     };
   }
+
+  // ==========================================
+  // DUAL BARCODE SCANNER (PHONE CAMERA + USB / BLUETOOTH WEDGE)
+  // ==========================================
+  const BARCODE_CACHE_KEY = 'talha_barcodes_cache_v1';
+  let barcodeRecords = [];
+  try { barcodeRecords = JSON.parse(localStorage.getItem(BARCODE_CACHE_KEY) || '[]') || []; } catch (e) { barcodeRecords = []; }
+
+  function saveBarcodeCache() {
+    try { localStorage.setItem(BARCODE_CACHE_KEY, JSON.stringify(barcodeRecords)); } catch (e) {}
+  }
+
+  function findBarcodeForItem(id, name, brand) {
+    const idStr = String(id || '').trim();
+    const nmLow = String(name || '').trim().toLowerCase();
+    const brLow = String(brand || '').trim().toLowerCase();
+    const rec = barcodeRecords.find(r => {
+      if (idStr && r.id && String(r.id) === idStr) return true;
+      if (nmLow && String(r.item || '').trim().toLowerCase() === nmLow) {
+        if (!brLow || !r.brand || String(r.brand).trim().toLowerCase() === brLow) return true;
+      }
+      return false;
+    });
+    return rec ? String(rec.barcode || '').trim() : '';
+  }
+
+  function findItemByBarcode(code) {
+    const c = String(code || '').trim().toLowerCase();
+    if (!c) return null;
+    const rec = barcodeRecords.find(r => String(r.barcode || '').trim().toLowerCase() === c);
+    if (!rec) return null;
+    return items.find(x =>
+      (rec.id && String(x.id) === String(rec.id)) ||
+      (rec.item && String(x.name || '').trim().toLowerCase() === String(rec.item).trim().toLowerCase())
+    ) || null;
+  }
+
+  function upsertLocalBarcode(rec) {
+    const idStr = String(rec.id || '').trim();
+    const nmLow = String(rec.item || '').trim().toLowerCase();
+    const code = String(rec.barcode || '').trim();
+    barcodeRecords = barcodeRecords.filter(r => {
+      if (idStr && r.id && String(r.id) === idStr) return false;
+      if (nmLow && String(r.item || '').trim().toLowerCase() === nmLow) return false;
+      if (code && String(r.barcode || '').trim().toLowerCase() === code.toLowerCase()) return false;
+      return true;
+    });
+    if (code) barcodeRecords.push({ id: idStr, item: rec.item || '', brand: rec.brand || '', barcode: code });
+    saveBarcodeCache();
+  }
+
+  async function loadBarcodeRecords() {
+    if (!authCreds.username || !authCreds.password) return;
+    try {
+      const res = await postInventoryAction({ action: 'getItemBarcodes' });
+      if (res && res.status === 'success' && Array.isArray(res.barcodes)) {
+        barcodeRecords = res.barcodes;
+        saveBarcodeCache();
+        render();
+        renderBillQuickList();
+      }
+    } catch (e) {}
+  }
+
+  async function saveBarcodeRecord({ id, item, brand, barcode }) {
+    const res = await postInventoryAction({ action: 'saveItemBarcode', id, item, brand, barcode });
+    if (res && res.status === 'ok') {
+      upsertLocalBarcode({ id, item, brand, barcode: String(barcode || '').trim() });
+      render();
+      renderBillQuickList();
+    }
+    return res;
+  }
+
+  let bcToastTimer = null;
+  function showBcToast(msg, kind) {
+    const el = $('bcToast');
+    if (!el) return;
+    el.textContent = msg;
+    el.className = 'show' + (kind === 'warn' ? ' warn' : kind === 'err' ? ' err' : '');
+    if (bcToastTimer) clearTimeout(bcToastTimer);
+    bcToastTimer = setTimeout(() => { el.className = ''; }, 2800);
+  }
+
+  function playScanBeep(ok) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = ok ? 'sine' : 'sawtooth';
+      osc.frequency.value = ok ? 1046 : 260;
+      gain.gain.value = 0.14;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      setTimeout(() => { osc.stop(); ctx.close().catch(() => {}); }, ok ? 110 : 220);
+    } catch (e) {}
+    if (navigator.vibrate) { try { navigator.vibrate(ok ? 45 : [80, 50, 80]); } catch (e) {} }
+  }
+
+  let activeBcStopFn = null;
+  let activeBcCallback = null;
+  let bcContinuousMode = false;
+  let bcLastCode = '';
+  let bcLastCodeAt = 0;
+
+  async function stopBarcodeScanner() {
+    if (activeBcStopFn) {
+      const fn = activeBcStopFn;
+      activeBcStopFn = null;
+      try { await fn(); } catch (e) {}
+    }
+    const vid = $('bcNativeVideo');
+    if (vid) { vid.classList.add('hidden'); vid.srcObject = null; }
+    if ($('bcNativeReticle')) $('bcNativeReticle').classList.add('hidden');
+    if ($('bcFallbackMount')) $('bcFallbackMount').innerHTML = '';
+    if ($('bcLoadingTxt')) { $('bcLoadingTxt').textContent = 'Starting camera...'; $('bcLoadingTxt').classList.remove('hidden'); }
+  }
+
+  async function closeBarcodeModal() {
+    await stopBarcodeScanner();
+    if ($('barcodeCamModal')) $('barcodeCamModal').classList.remove('open');
+    activeBcCallback = null;
+  }
+
+  function handleDecodedBarcode(rawCode) {
+    const code = String(rawCode || '').trim();
+    if (!code) return;
+    const now = Date.now();
+    if (code === bcLastCode && now - bcLastCodeAt < 1800) return;
+    bcLastCode = code;
+    bcLastCodeAt = now;
+
+    if ($('bcModalStatus')) $('bcModalStatus').textContent = `Scanned: ${code}`;
+    const shouldClose = activeBcCallback ? activeBcCallback(code) : true;
+    if (shouldClose !== false && !bcContinuousMode) {
+      closeBarcodeModal();
+    }
+  }
+
+  async function openBarcodeScanner({ title, allowContinuous, onScan }) {
+    await stopBarcodeScanner();
+    activeBcCallback = onScan;
+    bcContinuousMode = Boolean(allowContinuous);
+    bcLastCode = '';
+    bcLastCodeAt = 0;
+    if ($('bcModalTitle')) $('bcModalTitle').textContent = title || '📷 Scan Barcode';
+    if ($('bcModalStatus')) $('bcModalStatus').textContent = '';
+    if ($('bcManualInput')) $('bcManualInput').value = '';
+    const contBtn = $('bcContinuousBtn');
+    if (contBtn) {
+      contBtn.classList.toggle('hidden', !allowContinuous);
+      contBtn.textContent = bcContinuousMode ? '🔁 Continuous: ON' : '🔁 Continuous: OFF';
+    }
+    if ($('barcodeCamModal')) $('barcodeCamModal').classList.add('open');
+
+    // Prefer native BarcodeDetector API (fast, built-in on Android Chrome/Edge)
+    if ('BarcodeDetector' in window && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
+        const vid = $('bcNativeVideo');
+        vid.srcObject = stream;
+        await vid.play();
+        if ($('bcLoadingTxt')) $('bcLoadingTxt').classList.add('hidden');
+        vid.classList.remove('hidden');
+        if ($('bcNativeReticle')) $('bcNativeReticle').classList.remove('hidden');
+
+        const formats = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf', 'qr_code'];
+        let detector;
+        try { detector = new BarcodeDetector({ formats }); } catch (e) { detector = new BarcodeDetector(); }
+
+        let running = true;
+        const loop = async () => {
+          if (!running) return;
+          try {
+            const codes = await detector.detect(vid);
+            if (codes && codes.length && codes[0].rawValue) {
+              handleDecodedBarcode(codes[0].rawValue);
+            }
+          } catch (e) {}
+          if (running) setTimeout(() => requestAnimationFrame(loop), 160);
+        };
+        requestAnimationFrame(loop);
+
+        activeBcStopFn = async () => {
+          running = false;
+          stream.getTracks().forEach(t => t.stop());
+        };
+        return;
+      } catch (nativeErr) {
+        if (nativeErr && nativeErr.name === 'NotAllowedError') {
+          if ($('bcLoadingTxt')) $('bcLoadingTxt').textContent = 'Camera permission denied. Neeche barcode type karein.';
+          return;
+        }
+      }
+    }
+
+    // Fallback: Html5Qrcode (works on iPhone Safari / Firefox / desktop browsers)
+    if (window.Html5Qrcode && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      try {
+        if ($('bcLoadingTxt')) $('bcLoadingTxt').classList.add('hidden');
+        const qr = new Html5Qrcode('bcFallbackMount');
+        await qr.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 250, height: 140 } },
+          decodedText => handleDecodedBarcode(decodedText),
+          () => {}
+        );
+        activeBcStopFn = async () => {
+          try { await qr.stop(); } catch (e) {}
+          try { qr.clear(); } catch (e) {}
+        };
+        return;
+      } catch (fbErr) {
+        if ($('bcLoadingTxt')) $('bcLoadingTxt').textContent = 'Camera unavailable. Neeche manual code / USB scanner use karein.';
+        return;
+      }
+    }
+
+    if ($('bcLoadingTxt')) $('bcLoadingTxt').textContent = 'Camera support nahi mila. Neeche barcode type / USB scanner use karein.';
+  }
+
+  if ($('closeBcModalBtn')) $('closeBcModalBtn').onclick = closeBarcodeModal;
+  if ($('stopBcModalBtn')) $('stopBcModalBtn').onclick = closeBarcodeModal;
+  if ($('bcContinuousBtn')) {
+    $('bcContinuousBtn').onclick = () => {
+      bcContinuousMode = !bcContinuousMode;
+      $('bcContinuousBtn').textContent = bcContinuousMode ? '🔁 Continuous: ON' : '🔁 Continuous: OFF';
+    };
+  }
+  if ($('bcManualUseBtn') && $('bcManualInput')) {
+    const submitManual = () => {
+      const code = $('bcManualInput').value.trim();
+      if (!code) return;
+      $('bcManualInput').value = '';
+      handleDecodedBarcode(code);
+    };
+    $('bcManualUseBtn').onclick = submitManual;
+    $('bcManualInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submitManual(); } });
+  }
+
+  function handleBillBarcodeScan(code) {
+    const matched = findItemByBarcode(code);
+    if (matched) {
+      const label = matched.brand ? matched.name + ' (' + matched.brand + ')' : matched.name;
+      addItemToBill(label, Number(matched.sell) || 0, Number(matched.buy) || 0, 1);
+      playScanBeep(true);
+      showBcToast(`✓ Added to Bill: ${label}`);
+      if ($('bcModalStatus')) $('bcModalStatus').textContent = `✓ Added: ${label}`;
+      return true;
+    }
+    playScanBeep(false);
+    showBcToast(`⚠️ Barcode "${code}" kisi item se linked nahi hai`, 'warn');
+    if ($('bcModalStatus')) $('bcModalStatus').textContent = `Not linked: ${code}`;
+    return false;
+  }
+
+  function handleSearchBarcodeScan(code) {
+    const matched = findItemByBarcode(code);
+    if (matched) {
+      $('search').value = code;
+      selectedSearchBrand = '';
+      render();
+      playScanBeep(true);
+      showBcToast(`✓ Found: ${matched.name}`);
+    } else {
+      $('search').value = code;
+      render();
+      playScanBeep(false);
+      showBcToast(`⚠️ Barcode "${code}" not found — Edit ya Add New Item mein assign karein`, 'warn');
+      if (confirm(`Barcode "${code}" kisi item mein saved nahi hai.\nKya is barcode se naya item Add karna hai?`)) {
+        showSection('sec-add');
+        if ($('barcode')) $('barcode').value = code;
+        if ($('item')) $('item').focus();
+      }
+    }
+    return true;
+  }
+
+  function handleStockBarcodeScan(code) {
+    const matched = findItemByBarcode(code);
+    if (matched) {
+      loadStockFormRecord(findStockRecordByNameOrId(matched.id, matched.name), matched);
+      playScanBeep(true);
+      showBcToast(`✓ Stock Loaded: ${matched.name}`);
+      if ($('stkInShop')) $('stkInShop').focus();
+    } else {
+      playScanBeep(false);
+      showBcToast(`⚠️ Barcode "${code}" not linked to any item`, 'warn');
+    }
+    return true;
+  }
+
+  if ($('scanSearchBtn')) {
+    $('scanSearchBtn').onclick = () => openBarcodeScanner({ title: '📷 Scan to Find Item', onScan: handleSearchBarcodeScan });
+  }
+  if ($('billScanBtn')) {
+    $('billScanBtn').onclick = () => openBarcodeScanner({ title: '📷 Scan to Add to Bill', allowContinuous: true, onScan: handleBillBarcodeScan });
+  }
+  if ($('stkScanBtn')) {
+    $('stkScanBtn').onclick = () => openBarcodeScanner({ title: '📷 Scan for Stock Entry', onScan: handleStockBarcodeScan });
+  }
+  if ($('addBarcodeScanBtn')) {
+    $('addBarcodeScanBtn').onclick = () => openBarcodeScanner({
+      title: '📷 Scan Barcode for New Item',
+      onScan: code => {
+        if ($('barcode')) $('barcode').value = code;
+        playScanBeep(true);
+        showBcToast(`✓ Barcode ready: ${code}`);
+        return true;
+      }
+    });
+  }
+
+  // USB / Wireless / Bluetooth hardware barcode scanner wedge (sends text + Enter)
+  $('billSearch').addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    const raw = $('billSearch').value.trim();
+    if (!raw) return;
+    const exact = findItemByBarcode(raw);
+    if (exact) {
+      e.preventDefault();
+      handleBillBarcodeScan(raw);
+      $('billSearch').value = '';
+      renderBillQuickList();
+      return;
+    }
+    const matches = filterItemsByQuery(raw);
+    if (matches.length === 1) {
+      e.preventDefault();
+      const m = matches[0];
+      const label = m.brand ? m.name + ' (' + m.brand + ')' : m.name;
+      addItemToBill(label, Number(m.sell) || 0, Number(m.buy) || 0, 1);
+      playScanBeep(true);
+      showBcToast(`✓ Added: ${label}`);
+      $('billSearch').value = '';
+      renderBillQuickList();
+    }
+  });
+
+  $('search').addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    const raw = $('search').value.trim();
+    if (!raw) return;
+    const exact = findItemByBarcode(raw);
+    if (exact) {
+      e.preventDefault();
+      playScanBeep(true);
+      showBcToast(`✓ Found: ${exact.name}`);
+      render();
+    }
+  });
+
+  $('stkItemName').addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    const raw = $('stkItemName').value.trim();
+    if (!raw) return;
+    const exact = findItemByBarcode(raw);
+    if (exact) {
+      e.preventDefault();
+      handleStockBarcodeScan(raw);
+    }
+  });
 })();
 </script>
 
