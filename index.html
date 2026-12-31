@@ -590,8 +590,12 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
     <!-- Search & Add Item inside Barcode Print Modal -->
     <div style="margin-top:12px">
       <label for="bcItemSearch" style="margin:0 0 4px;font-size:12px;font-weight:700;color:#0f294a">Search &amp; Add Item to Print</label>
-      <input id="bcItemSearch" type="search" placeholder="Item name, brand ya barcode type karein…" style="width:100%;padding:9px 11px;font-size:14px;border:1.5px solid #cbd5e1;border-radius:9px">
-      <div id="bcSearchResults" class="bc-label-items hidden" style="max-height:160px;margin-top:6px;background:#f8fafc"></div>
+      <div class="search-box-wrap has-scan">
+        <input id="bcItemSearch" class="search" type="search" placeholder="Type, speak ya scan barcode…" style="width:100%;padding:9px 86px 9px 11px;font-size:14px;border:1.5px solid #cbd5e1;border-radius:9px">
+        <button type="button" id="bcSearchScanBtn" class="btn-scan-cam" title="Scan Barcode to Add for Print" aria-label="Scan Barcode">📷</button>
+        <button type="button" id="bcSearchVoiceBtn" class="btn-voice-mic" title="Search Item by Voice" aria-label="Search by Voice">🎤</button>
+      </div>
+      <div id="bcSearchResults" class="bc-label-items hidden" style="max-height:180px;margin-top:6px;background:#f8fafc"></div>
     </div>
 
     <!-- Selected Items -->
@@ -4454,6 +4458,38 @@ table.bill-table input.bill-qty{width:62px;text-align:center}
         renderBcSearchResults();
       }
     });
+  }
+
+  if ($('bcSearchVoiceBtn') && $('bcItemSearch')) {
+    bindVoiceSearch($('bcSearchVoiceBtn'), $('bcItemSearch'), () => {
+      renderBcSearchResults();
+    });
+  }
+  if ($('bcSearchScanBtn') && $('bcItemSearch')) {
+    $('bcSearchScanBtn').onclick = () => {
+      openBarcodeScanner({
+        title: '📷 Scan Item for Barcode Print',
+        allowContinuous: true,
+        onScan: code => {
+          const matched = findItemByBarcode(code);
+          if (matched) {
+            const existing = bcLabelQueue.find(x => String(x.item.id) === String(matched.id));
+            if (existing) existing.qty = Math.min(999, existing.qty + 1);
+            else bcLabelQueue.push({ item: matched, qty: 1 });
+            renderBcLabelQueue();
+            playScanBeep(true);
+            showBcToast(`✓ Added for Print: ${matched.name}`);
+            if ($('bcModalStatus')) $('bcModalStatus').textContent = `✓ Added: ${matched.name}`;
+            return true;
+          }
+          $('bcItemSearch').value = code;
+          renderBcSearchResults();
+          playScanBeep(false);
+          showBcToast(`⚠️ Barcode "${code}" kisi item mein saved nahi hai`, 'warn');
+          return false;
+        }
+      });
+    };
   }
 
   if ($('bcPresetSel')) {
